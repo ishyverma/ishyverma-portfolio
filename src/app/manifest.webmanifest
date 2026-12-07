@@ -1,0 +1,19 @@
+{
+  "short_name": "Shyam Verma",
+  "name": "Shyam Verma",
+  "description": "Backend and AI engineer.",
+  "icons": [
+    {
+      "src": "/images/icon-vector.svg",
+      "type": "image/svg+xml",
+      "sizes": "any",
+      "purpose": "any"
+    }
+  ],
+  "id": "/?utm_source=pwa",
+  "start_url": "/?utm_source=pwa",
+  "display": "standalone",
+  "scope": "/",
+  "theme_color": "#09090b",
+  "background_color": "#09090b"
+}
