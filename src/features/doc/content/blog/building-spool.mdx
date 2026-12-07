@@ -1,0 +1,37 @@
+---
+title: "Building Spool: durable execution for AI agents on plain Postgres"
+description: How Spool journals agent steps so a crashed run resumes on another worker, and how one engine went from 484 to 9,907 steps per second.
+createdAt: 2026-12-07
+updatedAt: 2026-12-07
+pinned: true
+---
+
+AI agents run long, call flaky tools and spend real money on every model call. When a worker crashes halfway through a run, starting over is the wrong answer. [Spool](https://github.com/ishyverma) is a durable execution engine that makes agent runs resumable, using nothing but Postgres.
+
+## The core idea: journal every step
+
+Each step an agent takes is recorded in a journal before the run moves on. If the worker running it dies, another worker picks the run up, replays the journal and skips every step that already finished. Finished work is never redone, and side effects are not repeated.
+
+SDKs for TypeScript and Python are published on npm and PyPI.
+
+## Making one engine fast
+
+The first version handled 484 steps per second. Three changes took a single engine to 9,907 steps per second and cut trigger-to-start p99 latency from 255 ms to 10.2 ms:
+
+- **Concurrent stream handling.** Workers talk to the engine over gRPC streams, and each stream is handled concurrently instead of one at a time.
+- **Group commit.** Step reports from many workers are batched into one transaction, so Postgres does one fsync for many steps.
+- **LISTEN/NOTIFY wake-ups.** Idle workers are woken by Postgres notifications instead of polling, which is where most of the start latency went.
+
+## Staying safe with many engines
+
+Running more than one engine against the same database brings its own failure modes:
+
+- **Leases with fencing tokens.** A worker holds a run through a lease. Every write carries the lease's token, so a worker that lost its lease cannot write stale results.
+- **`SKIP LOCKED` claims.** Engines claim work with `SELECT ... FOR UPDATE SKIP LOCKED`, so they never block on each other's rows.
+- **Per-tenant fairness.** One busy tenant cannot starve the others.
+
+## Proving it with chaos
+
+Claims about durability are cheap, so Spool has a chaos suite in CI. Every night it kills workers 1,000 times, and it also kills engines and Postgres itself. An independent ledger checks the result: 0 lost steps and 0 duplicate effects.
+
+Observability runs on OpenTelemetry traces and Prometheus metrics, which is how the latency numbers above were measured.
