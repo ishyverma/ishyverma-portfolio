@@ -1,0 +1,74 @@
+/* 8 columns on mobile, 16 from sm, 48px from md. */
+:root {
+  --cell: calc((100vw - 1rem) / 8);
+}
+
+@media (width >= 40rem) {
+  :root {
+    --cell: calc((100vw - 1rem) / 16);
+  }
+}
+
+@media (width >= 48rem) {
+  :root {
+    --cell: 3rem;
+  }
+}
+
+/*
+ * Lines on every cell, stronger on every second one. Columns are laid out from
+ * the center, so they meet the edges of the page column; rows start at
+ * `--grid-top`.
+ */
+@utility graph-paper {
+  --grid-double: calc(var(--cell) * 2);
+
+  background-image:
+    linear-gradient(to right, var(--grid-major) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-major) 1px, transparent 1px),
+    linear-gradient(to right, var(--grid-minor) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-minor) 1px, transparent 1px);
+  background-size:
+    var(--grid-double) var(--grid-double),
+    var(--grid-double) var(--grid-double),
+    var(--cell) var(--cell),
+    var(--cell) var(--cell);
+  background-position:
+    calc(50% + var(--cell)) var(--grid-top, 0),
+    calc(50% + var(--cell)) var(--grid-top, 0),
+    calc(50% + var(--cell) / 2) var(--grid-top, 0),
+    calc(50% + var(--cell) / 2) var(--grid-top, 0);
+}
+
+/*
+ * Quiets the moving light behind text, in the page's own blue. It fades out past
+ * the column, so it reads as calmer light rather than as a box. It sits under
+ * the grid.
+ */
+@utility quiet {
+  position: relative;
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0 -5rem -4rem;
+    z-index: -20;
+    background: var(--mat);
+    opacity: 0.9;
+    mask-image:
+      linear-gradient(
+        to right,
+        transparent,
+        black 5rem calc(100% - 5rem),
+        transparent
+      ),
+      linear-gradient(
+        to bottom,
+        transparent,
+        black 4rem calc(100% - 4rem),
+        transparent
+      );
+    mask-composite: intersect;
+    pointer-events: none;
+  }
+}
