@@ -14,6 +14,7 @@ import {
 import { fontVariables } from "@/lib/fonts"
 import { JsonLdScript } from "@/lib/json-ld"
 import { Providers } from "@/components/providers"
+import { appearanceScript } from "@/features/appearance/config"
 import { USER } from "@/features/portfolio/data/user"
 
 function getWebSiteJsonLd(): WithContext<WebSite> {
@@ -114,6 +115,12 @@ export default function RootLayout({
                 document.documentElement.dataset.sidebarOpen = JSON.parse(value || 'true');
               } catch(_) {}
             `,
+          }}
+        />
+        <script
+          type="text/javascript"
+          dangerouslySetInnerHTML={{
+            __html: appearanceScript,
           }}
         />
         <JsonLdScript data={getWebSiteJsonLd()} />
