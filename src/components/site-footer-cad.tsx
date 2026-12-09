@@ -1,31 +1,25 @@
+import Link from "next/link"
+
 import { cn } from "@/lib/utils"
 import { SiteFooterLogotype } from "@/components/site-footer-brand"
 import { SOCIAL } from "@/features/portfolio/data/social-links"
 import { USER } from "@/features/portfolio/data/user"
 
-// Imported here rather than through `@/config/site`, which client components
-// pull in, to keep the manifest out of client bundles.
-import packageJson from "../../package.json"
 import { BrandMark } from "./brand-mark"
 
 const SITE_TITLE = USER.username
-
-const SITE_SUBTITLE = packageJson.description
 
 export function SiteFooterCad() {
   const githubLink = SOCIAL.github
   const linkedinLink = SOCIAL.linkedin
 
   return (
-    <footer className="max-w-screen overflow-x-clip px-2">
-      <div className="mx-auto border-x border-x-line group-has-data-[slot=layout-wide]/layout:container md:max-w-3xl">
+    <footer className="max-w-screen overflow-x-clip px-2 render-when-near">
+      <div className="mx-auto group-has-data-[slot=layout-wide]/layout:container md:max-w-3xl">
         <div className="quiet pt-(--cell)">
-          <div className="screen-line-bottom flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2 px-4 py-3">
-            <span className="font-heading text-3xl/none font-semibold">
+          <div className="screen-line-bottom flex flex-wrap items-baseline justify-between gap-x-4 px-(--u) py-[calc(var(--u)/2)]">
+            <span className="font-heading text-3xl/(--u) font-semibold">
               {SITE_TITLE}
-            </span>
-            <span className="text-sm text-muted-foreground">
-              {SITE_SUBTITLE}
             </span>
           </div>
 
@@ -35,7 +29,7 @@ export function SiteFooterCad() {
             <Field label="Open to">Backend & AI engineering roles</Field>
 
             <Field label="Links">
-              <ul className="flex flex-col gap-1">
+              <ul className="flex flex-col">
                 <li>
                   <a
                     className="link-underline"
@@ -56,6 +50,11 @@ export function SiteFooterCad() {
                     LinkedIn
                   </a>
                 </li>
+                <li>
+                  <Link className="link-underline" href="/design-system">
+                    Design system
+                  </Link>
+                </li>
               </ul>
             </Field>
 
@@ -73,7 +72,8 @@ export function SiteFooterCad() {
 
       <SiteFooterLogotype />
 
-      <div className="h-(--fade-bottom-height)" />
+      {/* Phones: clear of the buttons. */}
+      <div className="h-16 sm:hidden" />
       <div className="pb-[env(safe-area-inset-bottom,0)]" />
     </footer>
   )
@@ -91,14 +91,14 @@ function Field({
   return (
     <div
       className={cn(
-        "flex min-w-0 flex-col gap-1 border-line px-4 py-3 not-last:border-r",
+        "flex min-w-0 flex-col border-line px-(--u) py-[calc(var(--u)/2)]",
         className
       )}
     >
-      <dt className="text-xs/4 font-semibold tracking-wider text-muted-foreground uppercase">
+      <dt className="text-xs/(--u) font-semibold tracking-wider text-muted-foreground uppercase">
         {label}
       </dt>
-      <dd className="flex-1 text-sm">{children}</dd>
+      <dd className="flex-1 text-sm/(--u)">{children}</dd>
     </div>
   )
 }

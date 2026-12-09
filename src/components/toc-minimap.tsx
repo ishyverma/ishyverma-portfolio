@@ -1,6 +1,7 @@
 "use client"
 
 import type { TOCItemType } from "fumadocs-core/toc"
+import { motion, useReducedMotion } from "motion/react"
 
 import { trackEvent } from "@/lib/events"
 import { uMiniMapOpenSound } from "@/lib/soundcn/u-mini-map-open"
@@ -11,6 +12,7 @@ import {
   HoverCardContent,
   HoverCardTrigger,
 } from "@/components/ui/hover-card"
+import { settle } from "@/components/glass/springs"
 
 import { AnchorProvider, useActiveAnchor, useItems } from "./toc"
 
@@ -75,6 +77,7 @@ function TOCMinimapContainer(props: React.ComponentProps<"div">) {
 
 function Minimap() {
   const items = useItems()
+  const active = useActiveAnchor()
 
   return (
     <>
@@ -82,9 +85,9 @@ function Minimap() {
         <div
           key={item.id}
           data-depth={item.original.depth}
-          data-active={item.active}
+          data-active={item.id === active || undefined}
           className={cn(
-            "pointer-events-none h-0.5 w-6 shrink-0 rounded-xs bg-ring/50 transition-[background-color] duration-200 ease-out",
+            "pointer-events-none h-0.5 w-6 shrink-0 rounded-full bg-foreground/35 transition-[background-color] duration-200 ease-out",
             "data-[depth=3]:ml-2 data-[depth=3]:w-4",
             "data-[depth=4]:ml-4 data-[depth=4]:w-2",
             "data-active:bg-foreground"
@@ -117,22 +120,33 @@ function handleItemClick(e: React.MouseEvent<HTMLAnchorElement>) {
 
 function TOCList() {
   const items = useItems()
+  const active = useActiveAnchor()
+  const reducedMotion = useReducedMotion()
 
   return (
-    <ul className="flex size-full flex-col px-6 py-4 text-sm">
+    <ul className="isolate flex size-full flex-col p-2.5 text-sm">
       {items.map((item) => (
-        <li key={item.id} className="flex py-1">
+        <li key={item.id} className="flex">
           <a
             href={item.original.url}
             data-depth={item.original.depth}
-            data-active={item.active}
+            data-active={item.id === active || undefined}
             className={cn(
-              "line-clamp-2 w-full transition-[color] duration-200",
-              "text-muted-foreground hover:text-foreground data-active:text-foreground",
-              "data-[depth=3]:pl-4 data-[depth=4]:pl-8"
+              "relative w-full rounded-xl px-3 py-1.5 leading-snug transition-[background-color,opacity] duration-150 ease-out",
+              "opacity-75 hover:opacity-100 data-active:font-semibold data-active:opacity-100",
+              "data-[depth=3]:pl-6 data-[depth=4]:pl-9"
             )}
             onClick={handleItemClick}
           >
+            {/* One highlight, which glides to wherever you are. */}
+            {item.id === active && (
+              <motion.span
+                layoutId="toc-active"
+                className="absolute inset-0 -z-1 rounded-xl bg-(--glass-lens)"
+                transition={reducedMotion ? { duration: 0 } : settle}
+                aria-hidden
+              />
+            )}
             {item.original.title}
           </a>
         </li>
