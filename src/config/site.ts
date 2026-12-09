@@ -9,7 +9,8 @@ export const SITE_INFO = {
   url: process.env.NEXT_PUBLIC_APP_URL || "https://shyamverma.vercel.app",
   ogImage: USER.ogImage,
   ogVideo: USER.ogVideo,
-  description: USER.bio,
+  description:
+    "Shyam Verma is a backend and AI engineer in Delhi, India. Builds durable execution, agent memory and AI infrastructure, and writes about how these systems work.",
   keywords: USER.keywords,
 }
 
@@ -40,14 +41,18 @@ export const META_THEME_COLORS = {
 
 export const MAIN_NAV: NavItem<Route>[] = [
   {
-    title: "Blog",
+    title: "/blog",
     href: "/blog",
+  },
+  {
+    title: "/design-system",
+    href: "/design-system",
   },
 ]
 
 export const MOBILE_NAV: NavItem<Route>[] = [
   {
-    title: "Home",
+    title: "/",
     href: "/",
   },
   ...MAIN_NAV,
