@@ -7,7 +7,7 @@ const allPosts = getBlogPosts()
 
 const content = `# ${USER.displayName}
 
-> ${USER.bio}
+> ${SITE_INFO.description}
 
 - [About](${SITE_INFO.url}/about.md): A quick intro to me, my tech stack, and how to connect.
 - [Experience](${SITE_INFO.url}/experience.md): Internships and the roles I've taken on.
@@ -15,6 +15,7 @@ const content = `# ${USER.displayName}
 - [Open Source](${SITE_INFO.url}/open-source.md): Merged contributions to open source projects.
 - [Education](${SITE_INFO.url}/education.md): Where I study and what I focus on.
 - [Blog](${SITE_INFO.url}/blog.md): Every blog post, newest first, with publish dates.
+- [Everything](${SITE_INFO.url}/llms-full.txt): Every post in full, in one file.
 
 ## Blog
 

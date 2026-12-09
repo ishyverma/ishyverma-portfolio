@@ -26,6 +26,21 @@ export const personJsonLd: Person = {
   jobTitle: USER.jobTitle,
   image: USER.avatar,
   url: SITE_INFO.url,
+  homeLocation: { "@type": "Place", name: USER.address },
+  affiliation: {
+    "@type": "CollegeOrUniversity",
+    name: "Newton School of Technology",
+  },
+  knowsAbout: [
+    "Backend engineering",
+    "AI infrastructure",
+    "Durable execution",
+    "AI agent memory",
+    "LLM inference",
+    "Distributed systems",
+    "System design",
+    "PostgreSQL",
+  ],
   // Public profiles opt in via their `sameAs` flag (Knowledge Graph).
   sameAs: SOCIAL_LINKS.filter((link) => link.sameAs).map((link) => link.href),
 }
