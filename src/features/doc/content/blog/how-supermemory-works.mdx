@@ -1,0 +1,71 @@
+---
+title: "How Supermemory works, and where Recall differs"
+description: A look at Supermemory's memory graph, its background "dreaming" phase and user profiles, compared with the design of Recall, the memory engine I'm building.
+createdAt: 2026-12-09
+updatedAt: 2026-12-09
+new: true
+keywords:
+  [Supermemory, AI memory, memory graph, RAG, agent memory, Mem0, Zep, Recall]
+summary:
+  - Supermemory indexes documents first, then builds memories from them in a second background phase.
+  - Its graph links memories in three ways. One can update, extend or be derived from others.
+  - Recall makes the opposite bet on inference. It stores only what was said, and tracks when it was true.
+  - Published benchmark scores for memory systems disagree so much that you should test on your own data.
+faq:
+  - question: What is Supermemory?
+    answer: Supermemory is a memory API for AI applications. You send it conversations and documents, and it returns relevant memories, document passages or a profile of the user.
+  - question: What is the difference between RAG and memory?
+    answer: RAG finds passages similar to a question. Memory also tracks what is currently true about someone, so a new fact can replace an old one instead of sitting beside it.
+  - question: What does "dreaming" mean in Supermemory?
+    answer: It is the name for its second processing phase, where the system extracts facts from indexed content, links related memories and resolves updates in the background.
+  - question: Which AI memory system is most accurate?
+    answer: There is no reliable public answer. Vendors report their own scores with different models and judges, and third-party runs of the same system often land many points apart.
+---
+
+[Supermemory](https://supermemory.ai) is one of the best-known memory APIs for agents, and I'm building [something in the same space](/blog/building-recall). This is what I learned from reading how it works, based on its public documentation in December 2026.
+
+## Two phases
+
+When you send Supermemory a conversation or a document, [two separate things happen](https://supermemory.ai/docs/concepts/how-it-works):
+
+1. **Indexing.** The content is extracted, split into chunks and embedded. From here you can search it like any RAG system.
+2. **Dreaming.** A background process reads what was indexed and produces memories. It extracts facts, links related ones and works out what replaces what.
+
+I like this split. Indexing is fast and predictable. Deciding what something _means_ is slow, and it benefits from seeing more context, so it waits.
+
+## The graph
+
+Memories are connected, and [the connections have types](https://supermemory.ai/docs/concepts/graph-memory):
+
+| Relationship | Meaning                                 | Example                                             |
+| ------------ | --------------------------------------- | --------------------------------------------------- |
+| Updates      | A new memory replaces an old one        | "Works at Zomato" replaces "works at Swiggy"        |
+| Extends      | A new memory adds detail, and both hold | "Leads the payments team" adds to "works at Zomato" |
+| Derives      | A memory inferred from several others   | "Probably lives in Gurugram"                        |
+
+When something is updated, the old version stays in the graph as history and search favors the latest. That is the part plain vector search cannot do. To an embedding, "I work at Swiggy" and "I work at Zomato" are nearly the same sentence.
+
+## Profiles
+
+You can also ask for a user's profile without any query at all. It combines facts that rarely change with recent context. This solves a real problem. At the start of a conversation there is no question to search with yet, but the agent should still know who it's talking to.
+
+## Where Recall differs
+
+| Aspect    | Supermemory                     | Recall                    |
+| --------- | ------------------------------- | ------------------------- |
+| Stage     | A product with a hosted service | Early, and not usable yet |
+| Inference | Derives facts nobody stated     | Keeps only what was said  |
+| Time      | Latest version, plus history    | Two clocks on every fact  |
+| Storage   | Its own graph                   | One Postgres database     |
+
+**Inference** is the biggest difference. A derived memory can make an assistant feel perceptive. It can also be wrong in a way that's hard to trace, and then be used to derive something else. I'd rather every answer point back to a message. That choice costs something, because some questions do need a leap.
+
+**Time** is the other. Knowing which fact is _latest_ answers "where do I work?". Answering "where did I work in April?" needs to know when each one was true. Whether people ask that second question often enough to justify the complexity is exactly what I'm trying to measure.
+
+## Don't trust the leaderboards yet
+
+The common benchmark is [LongMemEval](https://arxiv.org/abs/2410.10813). It has 500 questions covering extraction, reasoning across sessions, time, updated facts, and knowing when to say "I don't know".
+
+It's a good benchmark, but the published numbers aren't comparable. Vendors run it with different answer models, judges and prompts. Looking for one score per product, I found figures for the same system that were 15 points apart depending on who ran it.
+
+If you're choosing a memory layer, write thirty questions from your own users' conversations and grade the answers by hand. It takes an afternoon, and it will tell you more than any table, including the one above.

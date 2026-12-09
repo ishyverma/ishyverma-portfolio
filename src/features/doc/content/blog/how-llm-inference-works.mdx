@@ -1,0 +1,91 @@
+---
+title: "How LLM inference works: the KV cache, batching and disaggregation"
+description: What happens between your prompt and the first token. A backend engineer's guide to prefill, decode, the KV cache, continuous batching and prefill/decode disaggregation.
+createdAt: 2026-12-09
+updatedAt: 2026-12-09
+new: true
+keywords:
+  [
+    LLM inference,
+    KV cache,
+    vLLM,
+    continuous batching,
+    prefill decode disaggregation,
+    AI infrastructure,
+    TTFT,
+  ]
+summary:
+  - Inference has two phases. Prefill reads the prompt and is limited by compute; decode writes the answer and is limited by memory bandwidth.
+  - The KV cache makes decode affordable, and it's usually what fills the GPU. For Llama 3 8B it takes about 1 GiB per 8,192 tokens of context.
+  - Continuous batching, paging and prefix caching are the three ideas that raise throughput most.
+  - Running prefill and decode on separate GPUs mainly protects latency under load. It isn't free throughput.
+faq:
+  - question: What is the KV cache?
+    answer: It is the stored attention keys and values for every token processed so far. With it, the model only computes the newest token at each step instead of reprocessing the whole sequence.
+  - question: Why is the first token slow and the rest fast?
+    answer: Before the first token the model has to process the entire prompt, which is called prefill. After that it produces one token per step, reusing the cached work.
+  - question: What is prefill/decode disaggregation?
+    answer: Running the two phases on separate GPUs and sending the KV cache between them, so that one long prompt cannot stall everyone else's output.
+  - question: Does disaggregation make inference cheaper?
+    answer: Not by itself. It helps you serve more requests within a latency target. With light load or short prompts, the cost of moving the cache can outweigh the gain.
+---
+
+If you've built web backends, LLM serving looks strange. Requests take seconds, they can't be cached by URL, and one user's long prompt slows down everyone else. It starts making sense once you see that a single request is really two very different workloads.
+
+## Two phases
+
+**Prefill** reads your prompt. Every token is processed at once in large matrix multiplications, so the GPU's compute is busy and the work goes through in parallel.
+
+**Decode** writes the answer one token at a time, since each token depends on the one before. Each step does little arithmetic but has to read the whole model from memory. The limit here is bandwidth, and most of the compute sits idle.
+
+That gives the two numbers everyone measures:
+
+- **Time to first token (TTFT)** is mostly prefill. It grows with the prompt.
+- **Time per output token (TPOT)** is decode. It decides how fast the text streams.
+
+## The KV cache
+
+To produce a token, attention looks back at every token before it. Doing that from scratch each time would mean reprocessing the whole conversation for every word.
+
+So the server keeps the attention keys and values of each past token. This is the KV cache, and its size is simple to work out:
+
+```text
+bytes per token = 2 × layers × kv_heads × head_dim × bytes_per_value
+```
+
+For Llama 3 8B at 16-bit precision that's `2 × 32 × 8 × 128 × 2`, or 128 KiB per token. A conversation of 8,192 tokens takes 1 GiB. A hundred of those at once need 100 GiB, when the model's weights are only about 16.
+
+This is why memory, more than compute, usually decides how many users fit on a GPU.
+
+## Three ideas that did most of the work
+
+**Continuous batching.** GPUs want big batches, but requests finish at different times. The old way waits for the slowest request in a batch. [Orca](https://www.usenix.org/conference/osdi22/presentation/yu) changed the batch at every step instead, so a finished request leaves and a waiting one takes its place immediately.
+
+**Paging.** You don't know how long an answer will be, so early servers reserved room for the longest possible one and wasted most of it. [vLLM's PagedAttention](https://arxiv.org/abs/2309.06180) borrowed the fix from operating systems: split the cache into small blocks, and hand them out as needed.
+
+**Prefix caching.** Many requests begin the same way, with the same system prompt or the same earlier conversation. Keep those blocks, and the next request skips that part of prefill. For agents, which resend a growing history at every step, this is often the biggest win available.
+
+It's also one that application code can ruin. Put a timestamp at the top of your system prompt and no two requests share a prefix again. **Put what's stable first and what changes last.**
+
+## Splitting the phases
+
+When both phases share a GPU, they fight. Somebody sends a 50,000-token document, and every other user's stream freezes while it's read.
+
+Disaggregation puts prefill and decode on separate GPUs and sends the KV cache from one to the other. The [DistServe paper](https://arxiv.org/abs/2401.09670) frames the benefit as _goodput_: how many requests you can serve while still meeting your latency targets. Each pool can also be sized for its own bottleneck.
+
+In 2026 this is something you can run, not only read about. vLLM's [guide from September](https://vllm.ai/blog/2026-09-29-disaggregated-serving-guide) walks through it, with the cache sent over NVIDIA's NIXL library. Routing between the pools is left to systems such as llm-d or NVIDIA Dynamo.
+
+Three things to know first:
+
+1. **It doesn't create throughput.** The same work still happens, plus a transfer. What you're buying is steadier latency.
+2. **The network becomes part of inference.** A gigabyte of cache has to arrive before the first token of output.
+3. **Both sides have to agree.** vLLM's guide warns that prefill and decode work out their block sizes independently, and the transfer breaks if those don't match.
+
+## What I'd check first
+
+If your LLM feature feels slow, go in this order:
+
+1. Measure TTFT and TPOT separately. They have different causes.
+2. Look at the prefix cache hit rate. Reordering a prompt is the cheapest fix there is.
+3. Shorten the context. [Good memory](/blog/building-recall) beats a long history.
+4. Only then think about splitting the phases.

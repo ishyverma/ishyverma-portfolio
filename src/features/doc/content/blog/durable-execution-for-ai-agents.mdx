@@ -1,0 +1,116 @@
+---
+title: "Why AI agents need durable execution"
+description: Agents are long programs that call slow, flaky and expensive things. How durable execution works, the two ways to build it, and what it can't promise.
+createdAt: 2026-12-09
+updatedAt: 2026-12-09
+new: true
+keywords:
+  [
+    durable execution,
+    AI agents,
+    Temporal,
+    Restate,
+    DBOS,
+    Inngest,
+    idempotency,
+    fencing tokens,
+    system design,
+  ]
+summary:
+  - Durable execution records each finished step, so a crashed program continues from where it stopped.
+  - There are two main designs. One replays deterministic code against a history; the other remembers the result of each step.
+  - Steps can run more than once. Exactly-once effects come from idempotency keys, not from the engine alone.
+  - Leases need fencing tokens, or a paused worker can wake up and overwrite newer work.
+faq:
+  - question: What is durable execution?
+    answer: A way of running code where each completed step is saved. If the process dies, another one resumes from the last saved step instead of starting over.
+  - question: Why do AI agents need it?
+    answer: Agents run for minutes or days, call APIs that fail and pay for every model call. Restarting from the beginning repeats the cost and can repeat side effects such as payments.
+  - question: Does durable execution guarantee exactly-once?
+    answer: Not for the outside world. A worker can crash after calling an API but before recording it. The step will run again, so the API has to ignore duplicates using an idempotency key.
+  - question: What is a fencing token?
+    answer: A number that increases each time a lease is granted. The database rejects writes carrying an old number, so a worker that lost its lease cannot overwrite newer results.
+---
+
+An agent spends four minutes on research. It makes thirty model calls, charges a card, and is about to send the confirmation when you deploy. The process dies.
+
+Start it again and it redoes thirty model calls. It might also charge the card twice.
+
+Web servers got away with ignoring this because requests last milliseconds. Agents don't have that luxury, and it's why durable execution has gone from niche to necessary.
+
+## The idea
+
+Save the result of each step as it finishes. After a crash, run the program again from the top, but hand back saved results instead of redoing the work.
+
+```ts
+const research = workflow("research", async (ctx, input) => {
+  const sources = await ctx.step("search", () => search(input.topic))
+  const summary = await ctx.llm("summarize", () => summarize(sources))
+  return ctx.step("publish", () => publish(summary))
+})
+```
+
+If the worker dies during `publish`, the next worker starts at the first line. `search` and `summarize` return instantly from the journal, and only `publish` runs.
+
+That example is from [Spool](/blog/building-spool), the engine I'm building on Postgres. The idea is the same everywhere.
+
+## Two ways to build it
+
+**Replay.** Temporal records a history of everything the workflow did and re-runs your code against it. This is powerful, and it comes with a rule: workflow code must be deterministic. Call `Date.now()` or pick a random number directly and the replay no longer matches.
+
+**Remembered steps.** Each step is stored under its position or name, and the code between steps is ordinary. Spool works this way, and so do several newer engines. There's less to learn, but the order of steps has to stay stable, and changing code under a running workflow needs care.
+
+Neither is free. The question is whether you'd rather follow rules inside your code or keep its outline still.
+
+## What it can't promise
+
+Here's the part that marketing pages skip. A step does two things: it acts on the world, and it records that it did. A crash can land between the two.
+
+```text
+1. Call the payment API     ← happened
+2. 💥 worker dies
+3. Record the result        ← never happened
+```
+
+No engine can fix this alone, since it can't see inside the payment API. The step **will** run again. What saves you is an idempotency key, one that stays the same on every retry, so the API recognizes the second call and ignores it:
+
+```ts
+await ctx.step("charge", () =>
+  stripe.charges.create(order, { idempotencyKey: ctx.idempotencyKey })
+)
+```
+
+Engines give you "at least once". You and the API you're calling turn that into "once".
+
+## The zombie worker
+
+The bug I find most interesting involves a worker that isn't dead.
+
+Worker A takes a lease on a run, then freezes for a minute in a long garbage collection pause. The lease expires and worker B takes over. Then A wakes up. It has no idea any time has passed, and it writes its result over B's.
+
+Checking the lease before writing doesn't help, because A can freeze between the check and the write. The answer is a **fencing token**, a number that goes up each time a lease is granted. Every write carries it, and the database does the checking:
+
+```sql
+UPDATE runs
+SET state = $1
+WHERE id = $2 AND fencing_token = $3;
+```
+
+A's number is old, so nothing matches and nothing is written.
+
+## The money noticed
+
+In September 2026, Temporal [reportedly raised $550 million](https://forkast.news/temporal-raises-550m-at-12-55b-valuation-signaling-durable-execution-as-core-agent-infrastructure/) at a valuation of $12.55 billion, up from [$5 billion in February](https://temporal.io/blog/temporal-raises-usd300m-series-d-at-a-usd5b-valuation). The same month [Restate raised $20 million](https://techcrunch.com/2026/09/30/restate-lands-20m-as-the-need-for-durable-infrastructure-increases-with-ai-agents/). Both named agents as the reason.
+
+## Do you need it?
+
+Probably not if your agent answers in a few seconds and only reads data. Let the user press retry.
+
+You do once any of these is true:
+
+- It runs longer than you're willing to go between deploys.
+- It spends real money per run.
+- It changes something in the world.
+- It waits for a person.
+
+That last one settles it for most teams. Nothing that waits a day for an approval should be holding a process open.

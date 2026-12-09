@@ -1,0 +1,83 @@
+---
+title: "The AI infrastructure companies I'm watching at the end of 2026"
+description: Modal, Temporal, Restate, Supermemory and the open-source inference stack. What each one is building, the engineering problem underneath, and what I'd learn from it.
+createdAt: 2026-12-09
+updatedAt: 2026-12-09
+new: true
+keywords:
+  [
+    AI infrastructure,
+    AI infrastructure companies 2026,
+    Modal,
+    Temporal,
+    Restate,
+    Supermemory,
+    vLLM,
+    agent sandboxes,
+  ]
+summary:
+  - Agents are turning into a workload of their own, with needs that web infrastructure was never built for.
+  - The activity is in four layers, which are compute and sandboxes, durable execution, memory, and inference.
+  - Modal and Temporal both raised at valuations above $10 billion this autumn, according to reports.
+  - For engineers, the ideas underneath outlast the companies.
+faq:
+  - question: What is AI infrastructure?
+    answer: The systems that AI applications run on. That includes serving models, running code safely, keeping long tasks alive through failures, and storing what an agent should remember.
+  - question: Which AI infrastructure companies raised large rounds in late 2026?
+    answer: According to press reports, Temporal raised $550 million at a $12.55 billion valuation in September and Modal raised $750 million at $15.75 billion in October.
+  - question: What should I learn to work in AI infrastructure?
+    answer: Operating systems, databases and distributed systems first. Most of the hard problems are scheduling, isolation, caching and recovering from failure, applied to a new workload.
+---
+
+Web infrastructure assumes a request is short, cheap and safe to retry. An agent run is none of those. It lasts for minutes, each step costs money, and it runs code that nobody reviewed.
+
+That mismatch is the opportunity. These are the teams I'm following, grouped by the problem they're working on. Funding figures come from press coverage and the companies themselves.
+
+## Compute and sandboxes: Modal
+
+**The problem.** Agents need a computer to work on, and they need it in a second, not a minute. It has to be isolated, because the code came from a model. And it should cost nothing while the agent is thinking.
+
+**What's happening.** Modal [raised $750 million in October](https://theaiinsider.tech/2026/10/16/modal-secures-750m-series-d-at-15-75b-valuation-after-passing-1b-run-rate/) at a valuation of $15.75 billion, and said it had passed a $1 billion annual run rate. The striking detail is that sandboxes, one product, reportedly make up about $300 million of that.
+
+It isn't alone. E2B, Daytona, Vercel and many others sell sandboxes, and they differ mostly in how they isolate code. Be careful with the startup times they advertise. [LogRocket's tests](https://blog.logrocket.com/comparing-ai-agent-sandbox-platforms-e2b-modal-daytona-and-more/) measured hundreds of milliseconds to a few seconds, and some advertised figures are far lower. [Upstash argues](https://upstash.com/blog/ai-agent-sandbox-providers-compared-2026) that it hardly matters anyway, since cloning a repository and calling models takes much longer.
+
+**What to learn from it.** Read about Firecracker and gVisor. They're two opposite answers to the same question: how do you run a stranger's code?
+
+## Durable execution: Temporal and Restate
+
+**The problem.** A process that runs for an hour will be interrupted. It needs to carry on without repeating what it already did.
+
+**What's happening.** Temporal was [valued at $5 billion in February](https://temporal.io/blog/temporal-raises-usd300m-series-d-at-a-usd5b-valuation) and [reportedly at $12.55 billion in September](https://forkast.news/temporal-raises-550m-at-12-55b-valuation-signaling-durable-execution-as-core-agent-infrastructure/). Restate, from the creators of Apache Flink, [raised $20 million](https://techcrunch.com/2026/09/30/restate-lands-20m-as-the-need-for-durable-infrastructure-increases-with-ai-agents/) the same month.
+
+The debate I find interesting is whether you need a dedicated system at all. DBOS builds durability on Postgres, and so does [Spool](/blog/building-spool), so you can guess which way I lean. Temporal's answer is scale and years in production, and it's a good one.
+
+**What to learn from it.** Leases, fencing tokens and idempotency. I wrote [an introduction](/blog/durable-execution-for-ai-agents).
+
+## Memory: Supermemory
+
+**The problem.** Models forget everything between calls. Retrieval brings back similar text, but similar and _currently true_ are different things.
+
+**What's happening.** Supermemory offers memory as an API, building a graph of facts in the background. Mem0, Zep and Letta are working on the same problem from other directions, and the [published benchmark scores](/blog/how-supermemory-works) don't agree with each other at all. That tells you how early this is.
+
+**What to learn from it.** Bitemporal data, which is how databases represent facts that change. It's the basis of [Recall](/blog/building-recall), my own attempt.
+
+## Inference: vLLM and friends
+
+**The problem.** GPUs are expensive, and a naive server leaves most of one idle.
+
+**What's happening.** The most important work here is in the open. vLLM's [September guide](https://vllm.ai/blog/2026-09-29-disaggregated-serving-guide) shows how to run the two halves of inference on separate machines. A few years ago that would have been a trade secret.
+
+**What to learn from it.** The KV cache. Once you understand what it stores and how big it gets, [most of inference follows](/blog/how-llm-inference-works).
+
+## What they have in common
+
+None of these ideas are new:
+
+| What agents need              | Where the idea comes from |
+| ----------------------------- | ------------------------- |
+| Sandboxes                     | Virtual machines          |
+| Durable execution             | Database write-ahead logs |
+| Memory that changes over time | Bitemporal databases      |
+| KV cache paging               | Operating systems         |
+
+That's encouraging if you're a student, as I am. You don't have to guess which company wins. Learn operating systems, databases and distributed systems properly, and you'll recognize the next one when it launches.

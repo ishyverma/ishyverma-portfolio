@@ -1,0 +1,94 @@
+---
+title: "Building Recall: long-term memory for AI agents on Postgres"
+description: The design of Recall, a self-hostable memory engine. Why it keeps raw conversations, gives every fact two clocks, and runs on a single Postgres database.
+createdAt: 2026-12-09
+updatedAt: 2026-12-09
+new: true
+keywords:
+  [
+    AI agent memory,
+    long-term memory,
+    pgvector,
+    Postgres,
+    bitemporal data,
+    LongMemEval,
+    Recall,
+  ]
+summary:
+  - Recall stores every message word for word, and treats extracted facts as an index over it rather than a replacement.
+  - Each fact has two clocks. One says when it was true, the other says when the system believed it.
+  - Text, vectors and the job queue live in one Postgres database, so there is nothing to keep in sync.
+  - It is early. Storage and background processing work; fact extraction and search come next, and there are no benchmark scores yet.
+faq:
+  - question: What is long-term memory for an AI agent?
+    answer: It is a store outside the model that keeps what happened in past sessions and returns the relevant part when the agent needs it. The model itself remembers nothing between calls.
+  - question: Why not put the whole history in the prompt?
+    answer: It costs more and takes longer with every session, and eventually it no longer fits. Models also get worse at finding one detail as the prompt grows.
+  - question: What is a bitemporal fact?
+    answer: A fact with two time ranges. Valid time is when it was true in the world. Recorded time is when the system believed it. Keeping both lets you tell a change from a correction.
+  - question: Is Recall ready to use?
+    answer: Not yet. As of December 2026 it stores conversations and makes them searchable in the background. Extraction and search are still being built.
+---
+
+Tell an assistant in March that you work at Swiggy. Tell it in June that you joined Zomato. In July, ask where you worked in April.
+
+Most memory systems get this wrong in one of two ways. Plain retrieval finds both sentences and lets the model guess. A fact store that overwrites has already thrown Swiggy away. Recall is my attempt at a memory engine that gets it right, and at measuring whether getting it right matters.
+
+## The question it is built to answer
+
+There are plenty of memory products. What I could not find was a clean answer to this: **does combining time-versioned facts with the raw conversation beat strong retrieval over the raw conversation alone?**
+
+So the benchmark harness came first, before any engine code. It runs LongMemEval, splits the 500 questions into 100 for tuning and 400 for reporting, and holds the embedder, answer model, judge and prompts fixed across every system. If my engine can't beat plain retrieval under those rules, I want to find out early.
+
+## Keep the raw conversation
+
+The tempting design is to extract facts with a model and store only those. It is compact, and it loses detail you can never get back. The model decides what matters at write time, before anyone has asked a question.
+
+Recall stores every message verbatim and never edits it. Searchable passages are built from the messages directly, and extracted facts will be added on top. The cost is more storage, and sometimes finding the same thing twice. Both are cheaper than losing it.
+
+## Give every fact two clocks
+
+"Joined Zomato" does not make "worked at Swiggy" false. It makes it past. One timestamp cannot express that, so each fact has two ranges:
+
+| Columns                     | What they say                       |
+| --------------------------- | ----------------------------------- |
+| `valid_from`, `valid_to`    | When the fact was true for the user |
+| `recorded_at`, `expired_at` | When Recall believed it             |
+
+A change in the world closes the first range. A mistake in extraction closes the second. Nothing is overwritten, so "where did I work in April?" is a filter:
+
+```sql
+SELECT value
+FROM facts
+WHERE user_id = $1
+  AND predicate = 'works_at'
+  AND expired_at IS NULL
+  AND valid_from <= '2026-04-15'
+  AND (valid_to IS NULL OR valid_to > '2026-04-15');
+```
+
+Databases have done this for decades under the name bitemporal modelling. It fits agent memory unusually well, because people change and models misread them, and those are different events.
+
+## One database
+
+Messages, vectors, full-text indexes and the job queue all live in Postgres, with pgvector for the embeddings. Three reasons:
+
+1. **Every query is for one user**, and mixes meaning, exact words and time. That is one SQL statement here, and three network calls with a vector store, a search engine and a relational database.
+2. **Replacing a fact has to be atomic.** With a second store there is a moment when the two disagree.
+3. **Each extra service is something to run at 3 a.m.**
+
+I expect to revisit this if a namespace passes ten million passages, or if search misses its latency target. Neither is close.
+
+## Writes never wait for a model
+
+Models are slow and they fail. Saving a message should do neither. The API stores the messages, queues a job and returns. A worker embeds them afterwards.
+
+Each job takes a lock for its user, so one person's messages are processed in order while different people run in parallel. Order matters because later messages correct earlier ones.
+
+The gap between "message committed" and "job queued" is where data usually gets lost. A check every minute finds messages with no passage and queues them again. Since that means any job can run twice, every job has to be safe to repeat. A unique index allows one passage per message, and a test kills a worker half way through to prove it.
+
+If this sounds like [durable execution](/blog/durable-execution-for-ai-agents), it is the same idea at a smaller scale.
+
+## What comes next
+
+Extraction, then search, then the number that decides whether any of this was worth it. I'll publish the result either way. Until then, here is [how Supermemory approaches the same problem](/blog/how-supermemory-works), which makes some different bets.
