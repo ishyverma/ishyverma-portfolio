@@ -1,4 +1,12 @@
-export const KIND = { leaf: 0, sunflower: 1, daisy: 2, tulip: 3 } as const
+import { GLYPHS } from "@/features/ascii/glyphs"
+
+export const KIND = {
+  leaf: 0,
+  sunflower: 1,
+  daisy: 2,
+  tulip: 3,
+  viola: 4,
+} as const
 
 const COMMON = `#version 300 es
 precision highp float;
@@ -147,6 +155,28 @@ void tulipPetal(inout vec4 base, vec2 p, float x, float lean, float width, float
   over(base, color, smoothstep(0.0, px, edge));
 }
 
+// Five broad, overlapping petals around a yellow eye.
+void viola(inout vec4 base, vec2 p) {
+  for (int i = 0; i < 5; i++) {
+    float k = float(i);
+    float angle = TAU * (k * 2.0 / 5.0) + 1.5708;
+    vec2 out_ = vec2(cos(angle), sin(angle));
+    vec2 q = vec2(dot(p, vec2(-out_.y, out_.x)), dot(p, out_));
+    vec2 e = (q - vec2(0.0, 0.5)) / vec2(0.5, 0.47);
+    float r = length(e) * (1.0 + 0.05 * sin(atan(e.y, e.x) * 5.0 + k * 2.0));
+    base.rgb *= 1.0 - 0.3 * smoothstep(1.2, 1.0, r);
+    vec3 color = mix(vec3(0.03, 0.12, 0.58), vec3(0.2, 0.5, 0.98), smoothstep(0.05, 0.85, q.y));
+    color *= 1.0 - 0.25 * smoothstep(0.5, 1.0, sin(q.x / max(q.y, 0.1) * 14.0)) * smoothstep(0.8, 0.2, q.y);
+    color *= lightOn(e * 0.5) * (0.92 + 0.14 * hash(k));
+    over(base, color, smoothstep(0.0, px * 2.0, 1.0 - r));
+  }
+  float r = length(p) / 0.26;
+  base.rgb *= 1.0 - 0.5 * smoothstep(1.5, 1.0, r);
+  vec3 eye = mix(vec3(0.98, 0.8, 0.32), vec3(0.72, 0.52, 0.14), r * r);
+  eye = mix(vec3(0.2, 0.13, 0.04), eye, smoothstep(0.12, 0.34, r));
+  over(base, eye, smoothstep(0.0, px / 0.26, 1.0 - r));
+}
+
 void main() {
   vec2 p = vPoint;
   px = fwidth(length(p)) * 1.4 + 0.0001;
@@ -178,6 +208,8 @@ void main() {
     c.rgb *= 0.95;
     ring(c, p, 13.0, 0.0, 0.16, 0.94, 0.15, 0.28, dark, pale);
     disc(c, p, 0.28, 11.0, vec3(0.03, 0.16, 0.7), vec3(0.35, 0.62, 1.0));
+  } else if (uKind == 4) {
+    viola(c, p);
   } else {
     tulipPetal(c, p, -0.16, -0.06, 0.4, 1.66, 0.72);
     tulipPetal(c, p, 0.16, 0.06, 0.4, 1.66, 0.78);
@@ -338,5 +370,63 @@ void main() {
   float alpha = smoothstep(-0.12, 0.35, depth) * (1.0 - smoothstep(0.2, 2.4, depth));
   vec3 color = mix(vec3(0.12, 0.4, 0.64), vec3(0.22, 0.5, 0.8), smoothstep(0.0, 1.2, depth));
   finish(mix(color, vec3(0.05, 0.2, 0.4), uNight), alpha * 0.7);
+}
+`
+
+export const ASCII_VERTEX = `${COMMON}
+in vec2 aPoint;
+void main() { gl_Position = vec4(aPoint.x * 2.0 - 1.0, aPoint.y, 0.0, 1.0); }
+`
+
+/** Redraws the meadow as type: a soft wash of color under a page of glyphs. */
+export const ASCII_FRAGMENT = `${COMMON}
+uniform sampler2D uScene;
+uniform sampler2D uGlyphs;
+uniform float uRatio;
+uniform float uTime;
+uniform float uCell;
+uniform vec3 uPointer;
+out vec4 outColor;
+
+const float COUNT = ${GLYPHS.length}.0;
+
+float hash(vec2 p) {
+  vec3 q = fract(vec3(p.xyx) * 0.1031);
+  q += dot(q, q.yzx + 33.33);
+  return fract((q.x + q.y) * q.z);
+}
+
+void main() {
+  vec2 p = gl_FragCoord.xy / uRatio;
+  vec2 id = floor(p / uCell);
+  vec2 f = fract(p / uCell);
+  vec2 center = (id + 0.5) * uCell;
+  float h = hash(id);
+
+  // The cursor pushes the type aside, like a hand through the flowers.
+  vec2 away = center - uPointer.xy;
+  float near = exp(-dot(away, away) / 5000.0) * uPointer.z;
+  vec2 shift = away / (length(away) + 1.0) * near * uCell * (1.0 + 2.5 * h);
+
+  vec4 wash = textureLod(uScene, (p - shift * 0.5) / uResolution, 1.6);
+  vec4 cell = textureLod(uScene, (center - shift) / uResolution, 2.4);
+  vec3 color = cell.rgb / max(cell.a, 0.01);
+  float lum = dot(color, vec3(0.3, 0.55, 0.15));
+
+  float index;
+  if (cell.a < 0.62) index = h < 0.12 ? 2.0 : mod(id.y, 2.0);
+  else index = 3.0 + floor(clamp(lum * 1.25, 0.0, 0.99) * 6.0);
+  // A few letters are always changing their mind; more under the cursor.
+  float beat = hash(id + floor(uTime * 2.5 + h * 11.0) * 0.71);
+  if (beat > 0.965 - near * 0.5) index = floor(hash(id + beat) * COUNT);
+
+  float glyph = texture(uGlyphs, vec2((index + f.x) / COUNT, f.y)).a;
+  float ink = glyph * smoothstep(0.12, 0.5, cell.a) * 0.95;
+  vec3 inkColor = mix(vec3(0.97, 0.99, 1.0), vec3(0.06, 0.16, 0.5), smoothstep(0.72, 0.82, lum));
+
+  vec3 light = mix(vec3(1.0), vec3(0.6, 0.7, 0.92), uNight);
+  vec4 result = vec4(wash.rgb * light, wash.a) * 0.94;
+  result = mix(result, vec4(inkColor * mix(1.0, 0.92, uNight), 1.0), ink);
+  outColor = result;
 }
 `

@@ -1,4 +1,11 @@
+import { createLoop } from "@/lib/scene/loop"
+import type { CreateScene, Garden, SceneState } from "@/lib/scene/types"
+import { linkProgram } from "@/lib/webgl"
+import { createGlyphTexture } from "@/features/ascii/glyphs"
+
 import {
+  ASCII_FRAGMENT,
+  ASCII_VERTEX,
   GRASS_FRAGMENT,
   GRASS_VERTEX,
   GROUND_FRAGMENT,
@@ -10,7 +17,7 @@ import {
   STEM_VERTEX,
 } from "./plant-shaders"
 
-export type Species = "sunflower" | "daisy" | "tulip"
+export type Species = "sunflower" | "daisy" | "tulip" | "viola"
 
 /** Where a plant stands, in px from the bottom left of the scene. */
 export type Placement = { x: number; height: number }
@@ -57,6 +64,14 @@ const SHAPES: Record<Species, Shape> = {
     ],
     turns: 0,
   },
+  viola: {
+    heads: [{ tip: [0.04, 0.72], size: 0.25 }],
+    leaves: [
+      { at: 0.12, angle: -0.62, size: 0.36 },
+      { at: 0.06, angle: 0.72, size: 0.4 },
+    ],
+    turns: 0.35,
+  },
 }
 
 const PART_GRID = 10
@@ -65,6 +80,8 @@ const BLADE_SEGMENTS = 5
 const DUSK_MS = 1200
 /** Slightly under 30fps, so it lands on every second frame at 60Hz. */
 const FRAME_MS = 30
+/** Drawn at half size: it only feeds the type. */
+const SCENE_SCALE = 0.5
 
 /** From the upper right, like the light in the hero. */
 const SUN = normalize([0.62, 0.42, 0.66])
@@ -74,67 +91,92 @@ type Program = {
   uniform: (name: string) => WebGLUniformLocation | null
 }
 
-export function createPlantScene(
-  canvas: HTMLCanvasElement,
-  place: (width: number) => Placement[],
-  plants: Plant[]
-) {
+/** A meadow set in type, whose flowers face the cursor. */
+export const createPlantScene: CreateScene = async (canvas) => {
   const gl = canvas.getContext("webgl2", {
-    antialias: true,
+    antialias: false,
     depth: false,
     powerPreference: "low-power",
-  })
+  }) as WebGL2RenderingContext | null
   if (!gl) return null
 
-  const part = createProgram(gl, PART_VERTEX, PART_FRAGMENT)
-  const stem = createProgram(gl, STEM_VERTEX, STEM_FRAGMENT)
-  const grass = createProgram(gl, GRASS_VERTEX, GRASS_FRAGMENT)
-  const ground = createProgram(gl, GROUND_VERTEX, GROUND_FRAGMENT)
-  if (!part || !stem || !grass || !ground) return null
+  const part = await createProgram(gl, PART_VERTEX, PART_FRAGMENT)
+  const stem = await createProgram(gl, STEM_VERTEX, STEM_FRAGMENT)
+  const grass = await createProgram(gl, GRASS_VERTEX, GRASS_FRAGMENT)
+  const ground = await createProgram(gl, GROUND_VERTEX, GROUND_FRAGMENT)
+  const ascii = await createProgram(gl, ASCII_VERTEX, ASCII_FRAGMENT)
+  if (!part || !stem || !grass || !ground || !ascii) return null
 
   const partMesh = createMesh(gl, part.program, gridPoints(), gridIndices())
   const stemMesh = createMesh(gl, stem.program, stemPoints())
   const bladeMesh = createMesh(gl, grass.program, bladePoints())
   const groundMesh = createMesh(gl, ground.program, stemPoints())
+  const screenMesh = createMesh(gl, ascii.program, [0, -1, 0, 1, 1, -1, 1, 1])
+  const glyphs = createGlyphTexture(gl)
+  const scene = gl.createTexture()
+  const framebuffer = gl.createFramebuffer()
 
   gl.enable(gl.BLEND)
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
 
-  const root = document.documentElement
-  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)")
-  const isNight = () => (root.classList.contains("dark") ? 1 : 0)
-
-  let placements: Placement[] = []
+  let state: SceneState | undefined
+  let garden: Garden = { plants: [], placements: [] }
   let width = 1
   let height = 1
   let time = 10
-  let last = 0
-  let frame = 0
-  let visible = true
-  let night: number = isNight()
+  let ratio = 1
+  let sceneWidth = 1
+  let sceneHeight = 1
+  let night = 0
   // The cursor is the sun while it is over the page.
   const pointer = { x: 0, y: 0, follow: 0 }
   const pointerTarget = { x: 0, y: 0, follow: 0 }
 
   function draw() {
     if (!gl || !part || !stem) return
-    gl.clear(gl.COLOR_BUFFER_BIT)
 
-    // All shadows first, so none lands on a neighbor. Overlaps don't add up.
-    // Then the grass, with the flowers growing up through the middle of it.
-    for (const shadow of [0.3, 0]) {
-      gl.blendEquation(shadow ? gl.MAX : gl.FUNC_ADD)
-      if (!shadow) {
-        drawGround()
-        drawGrass(0)
-      }
-      begin(stem, shadow)
-      begin(part, shadow)
-      placements.forEach((placement, i) => {
-        drawPlant(placement, plants[i].species, i, shadow)
-      })
-    }
+    // The meadow, off screen, with the flowers growing up through the grass.
+    gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer)
+    gl.viewport(0, 0, sceneWidth, sceneHeight)
+    gl.clear(gl.COLOR_BUFFER_BIT)
+    drawGround()
+    drawGrass(0)
+    begin(stem, 0)
+    begin(part, 0)
+    garden.placements.forEach((placement, i) => {
+      drawPlant(placement, garden.plants[i].species, i)
+    })
     drawGrass(1)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+    gl.activeTexture(gl.TEXTURE0)
+    gl.bindTexture(gl.TEXTURE_2D, scene)
+    gl.generateMipmap(gl.TEXTURE_2D)
+
+    // Then set in type, on screen.
+    gl.viewport(0, 0, canvas.width, canvas.height)
+    gl.clear(gl.COLOR_BUFFER_BIT)
+    drawAscii()
+  }
+
+  function drawAscii() {
+    if (!gl || !ascii) return
+    begin(ascii, 0)
+    gl.activeTexture(gl.TEXTURE1)
+    gl.bindTexture(gl.TEXTURE_2D, glyphs)
+    gl.activeTexture(gl.TEXTURE0)
+    gl.uniform1i(ascii.uniform("uScene"), 0)
+    gl.uniform1i(ascii.uniform("uGlyphs"), 1)
+    gl.uniform1f(ascii.uniform("uRatio"), ratio)
+    gl.uniform1f(ascii.uniform("uTime"), time)
+    gl.uniform1f(ascii.uniform("uCell"), width < 1280 ? 7 : 10)
+    gl.uniform3f(
+      ascii.uniform("uPointer"),
+      pointer.x,
+      pointer.y,
+      pointer.follow
+    )
+    gl.bindVertexArray(screenMesh.vao)
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
   }
 
   function drawGround() {
@@ -146,7 +188,7 @@ export function createPlantScene(
 
   function drawGrass(layer: 0 | 1) {
     if (!gl || !grass) return
-    const count = Math.round(width * (layer ? 1.5 : 1.7))
+    const count = Math.round(width * (layer ? 1 : 1.1))
     begin(grass, 0)
     gl.uniform1f(grass.uniform("uTime"), time)
     gl.uniform1f(grass.uniform("uCount"), count)
@@ -169,14 +211,12 @@ export function createPlantScene(
   function drawPlant(
     { x, height: size }: Placement,
     species: Species,
-    index: number,
-    shadow: number
+    index: number
   ) {
     const shape = SHAPES[species]
     const flip = index % 2 ? -1 : 1
     const soil = groundAt(x) - 4
-    const base: Point = [shadow ? x - size * 0.05 : x, soil]
-    const slant = shadow ? -size * 0.16 : 0
+    const base: Point = [x, soil]
 
     const stems = shape.heads.map((head, i) => {
       const phase = index * 1.9 + i * 2.3
@@ -185,11 +225,11 @@ export function createPlantScene(
         Math.sin(time * 2.1 + phase) * 0.006
       const up = head.tip[1]
       const tip: Point = [
-        base[0] + (head.tip[0] + sway) * flip * size + slant * up,
+        base[0] + (head.tip[0] + sway) * flip * size,
         soil + up * size,
       ]
       const bend: Point = [
-        base[0] + head.tip[0] * 0.1 * flip * size + slant * up * 0.4,
+        base[0] + head.tip[0] * 0.1 * flip * size,
         soil + up * 0.62 * size,
       ]
       return { head, tip, bend, sway }
@@ -292,97 +332,92 @@ export function createPlantScene(
     return normalize([sx, sy, Math.max(sz, 0.5)])
   }
 
-  function advance(elapsed: number) {
-    const instant = reducedMotion.matches
-
-    if (instant) {
-      night = isNight()
-      return
-    }
-    time += elapsed / 1000
-    night = approach(night, isNight(), elapsed / DUSK_MS)
-    const ease = 1 - Math.exp(-elapsed / 220)
-    pointer.x += (pointerTarget.x - pointer.x) * ease
-    pointer.y += (pointerTarget.y - pointer.y) * ease
-    pointer.follow += (pointerTarget.follow - pointer.follow) * ease
-  }
-
-  function tick(now: number) {
-    frame = requestAnimationFrame(tick)
-    const elapsed = now - last
-    if (elapsed < FRAME_MS) return
-    last = now
-    // Capped, so returning to the tab doesn't jump.
-    advance(Math.min(elapsed, 250))
-    draw()
-  }
-
-  function update() {
-    cancelAnimationFrame(frame)
-    if (!visible) return
-    if (reducedMotion.matches) {
-      advance(0)
+  const loop = createLoop(
+    (elapsed) => {
+      if (!state) return
+      time += elapsed / 1000
+      night = approach(night, state.night, elapsed / DUSK_MS)
+      const ease = 1 - Math.exp(-elapsed / 220)
+      pointer.x += (pointerTarget.x - pointer.x) * ease
+      pointer.y += (pointerTarget.y - pointer.y) * ease
+      pointer.follow += (pointerTarget.follow - pointer.follow) * ease
       draw()
-    } else {
-      frame = requestAnimationFrame(tick)
+    },
+    () => FRAME_MS
+  )
+
+  function resize(next: SceneState) {
+    if (!gl) return
+    ratio = Math.min(next.ratio, 1.5)
+    width = Math.max(1, next.width)
+    height = Math.max(1, next.height)
+    const [w, h] = [Math.round(width * ratio), Math.round(height * ratio)]
+    if (canvas.width === w && canvas.height === h && sceneWidth > 1) return
+    canvas.width = w
+    canvas.height = h
+    sceneWidth = Math.max(1, Math.round(w * SCENE_SCALE))
+    sceneHeight = Math.max(1, Math.round(h * SCENE_SCALE))
+    gl.activeTexture(gl.TEXTURE0)
+    gl.bindTexture(gl.TEXTURE_2D, scene)
+    gl.texImage2D(
+      gl.TEXTURE_2D,
+      0,
+      gl.RGBA8,
+      sceneWidth,
+      sceneHeight,
+      0,
+      gl.RGBA,
+      gl.UNSIGNED_BYTE,
+      null
+    )
+    for (const [name, value] of [
+      [gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR],
+      [gl.TEXTURE_MAG_FILTER, gl.LINEAR],
+      [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE],
+      [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE],
+    ]) {
+      gl.texParameteri(gl.TEXTURE_2D, name, value)
     }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer)
+    gl.framebufferTexture2D(
+      gl.FRAMEBUFFER,
+      gl.COLOR_ATTACHMENT0,
+      gl.TEXTURE_2D,
+      scene,
+      0
+    )
   }
-
-  function onPointerMove(event: PointerEvent) {
-    if (!visible || event.pointerType !== "mouse") return
-    const rect = canvas.getBoundingClientRect()
-    pointerTarget.x = event.clientX - rect.left
-    pointerTarget.y = rect.bottom - event.clientY
-    pointerTarget.follow = 1
-  }
-
-  function onPointerLeave() {
-    pointerTarget.follow = 0
-  }
-
-  const resize = new ResizeObserver(() => {
-    const ratio = Math.min(window.devicePixelRatio, 1.5)
-    width = Math.max(1, canvas.clientWidth)
-    height = Math.max(1, canvas.clientHeight)
-    canvas.width = Math.round(width * ratio)
-    canvas.height = Math.round(height * ratio)
-    gl.viewport(0, 0, canvas.width, canvas.height)
-    placements = place(width)
-    if (reducedMotion.matches) advance(0)
-    draw()
-  })
-  const intersection = new IntersectionObserver(([entry]) => {
-    visible = entry.isIntersecting
-    update()
-  })
-  const mode = new MutationObserver(() => {
-    if (reducedMotion.matches) update()
-  })
-
-  resize.observe(canvas)
-  intersection.observe(canvas)
-  mode.observe(root, { attributeFilter: ["class"] })
-  window.addEventListener("pointermove", onPointerMove, { passive: true })
-  root.addEventListener("pointerleave", onPointerLeave)
-  reducedMotion.addEventListener("change", update)
 
   return {
+    update(next) {
+      const first = !state
+      state = next
+      if (next.garden) garden = next.garden
+      loop.stop()
+      if (!next.visible) return
+
+      resize(next)
+      if (first || next.still) night = next.night
+      draw()
+      if (!next.still) loop.start()
+    },
+    point({ x, y, follow }) {
+      if (follow) Object.assign(pointerTarget, { x, y })
+      pointerTarget.follow = follow
+    },
     destroy() {
-      cancelAnimationFrame(frame)
-      resize.disconnect()
-      intersection.disconnect()
-      mode.disconnect()
-      window.removeEventListener("pointermove", onPointerMove)
-      root.removeEventListener("pointerleave", onPointerLeave)
-      reducedMotion.removeEventListener("change", update)
+      loop.stop()
       partMesh.destroy()
       stemMesh.destroy()
       bladeMesh.destroy()
       groundMesh.destroy()
-      gl.deleteProgram(part.program)
-      gl.deleteProgram(stem.program)
-      gl.deleteProgram(grass.program)
-      gl.deleteProgram(ground.program)
+      screenMesh.destroy()
+      gl.deleteTexture(glyphs)
+      gl.deleteTexture(scene)
+      gl.deleteFramebuffer(framebuffer)
+      for (const { program } of [part, stem, grass, ground, ascii]) {
+        gl.deleteProgram(program)
+      }
     },
   }
 }
@@ -502,30 +537,13 @@ function createMesh(
   }
 }
 
-function createProgram(
+async function createProgram(
   gl: WebGL2RenderingContext,
   vertex: string,
   fragment: string
-): Program | null {
-  const program = gl.createProgram()
-  for (const [type, source] of [
-    [gl.VERTEX_SHADER, vertex],
-    [gl.FRAGMENT_SHADER, fragment],
-  ] as const) {
-    const shader = gl.createShader(type)
-    if (!shader) return null
-    gl.shaderSource(shader, source)
-    gl.compileShader(shader)
-    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
-      console.error("Plant shader:", gl.getShaderInfoLog(shader))
-    }
-    gl.attachShader(program, shader)
-  }
-  gl.linkProgram(program)
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-    console.error("Plant shader:", gl.getProgramInfoLog(program))
-    return null
-  }
+): Promise<Program | null> {
+  const program = await linkProgram(gl, vertex, fragment, "Meadow:")
+  if (!program) return null
 
   const locations = new Map<string, WebGLUniformLocation | null>()
   return {

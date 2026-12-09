@@ -1,86 +1,70 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
-
+import type { Garden } from "@/lib/scene/types"
 import { cn } from "@/lib/utils"
-import { whenIdle } from "@/lib/when-idle"
+import { Scene } from "@/components/scene"
 
-import type { createPlantScene, Plant } from "./plant-scene"
+import type { Plant } from "./plant-scene"
+
+type Spot = { column: number; height: number } | null
 
 type PlantConfig = Plant & {
-  /** Cells from the center of the page column: on mobile, and from sm. */
-  column: [number | null, number]
+  /**
+   * Both in cells, the column from the center of the page: on mobile, from sm,
+   * and from xl, where there are margins to grow tall in.
+   */
+  spots: [Spot, Spot, Spot]
 }
 
+const at = (column: number, height: number): Spot => ({ column, height })
+
 const PLANTS: PlantConfig[] = [
-  { species: "tulip", column: [-3, -7] },
-  { species: "sunflower", column: [-1, -5] },
-  { species: "daisy", column: [null, -3.5] },
-  { species: "daisy", column: [1, 3.5] },
-  { species: "sunflower", column: [3, 5] },
-  { species: "tulip", column: [null, 7] },
+  { species: "viola", spots: [at(-2.8, 3.4), at(-6.6, 4), at(-11, 10.5)] },
+  { species: "sunflower", spots: [null, at(-4.6, 2.9), at(-7.6, 4.8)] },
+  { species: "daisy", spots: [at(-1, 2.2), at(-3, 2.4), at(-5.2, 3.4)] },
+  { species: "daisy", spots: [null, at(3, 2.4), at(5.2, 3.2)] },
+  { species: "tulip", spots: [at(1, 2.4), at(4.6, 2.9), at(7.6, 4.6)] },
+  { species: "viola", spots: [at(2.9, 3), at(6.6, 3.8), at(11.2, 8)] },
 ]
 
-/** In cells. */
-const PLANT_HEIGHT = 2.5
+/** Placed on the page's own columns. */
+function garden(width: number): Garden {
+  const size = window.innerWidth >= 1280 ? 2 : window.innerWidth >= 640 ? 1 : 0
+  const cell = getCell()
 
-/** A WebGL flower bed, on the grid. Sunflowers face the cursor. */
+  return {
+    plants: PLANTS.map(({ species }) => ({ species })),
+    placements: PLANTS.map(({ spots }) => {
+      const spot = spots[size]
+      return {
+        // Off the canvas when there is no room for it.
+        x: spot ? width / 2 + spot.column * cell : -2000,
+        height: (spot?.height ?? 1) * cell,
+      }
+    }),
+  }
+}
+
+/** `--cell`, in pixels. See `graph-paper.css`. */
+function getCell() {
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize)
+  const { innerWidth } = window
+  if (innerWidth >= 768) return 3 * rem
+  return (innerWidth - rem) / (innerWidth >= 640 ? 16 : 8)
+}
+
+/** A meadow set in type, whose flowers face the cursor. */
 export function Plants({ className }: { className?: string }) {
-  const cellRef = useRef<HTMLDivElement>(null)
-  const canvasRef = useRef<HTMLCanvasElement>(null)
-
-  const [ready, setReady] = useState(false)
-
-  useEffect(() => {
-    const canvas = canvasRef.current
-    if (!canvas) return
-
-    let scene: ReturnType<typeof createPlantScene> | undefined
-    const cancel = whenIdle(async (isCancelled) => {
-      const { createPlantScene } = await import("./plant-scene")
-      if (isCancelled()) return
-      scene = createPlantScene(
-        canvas,
-        (width) => {
-          const cell = cellRef.current?.getBoundingClientRect().width ?? 48
-          const size = window.innerWidth >= 640 ? 1 : 0
-
-          return PLANTS.map(({ column }) => {
-            const offset = column[size]
-            return {
-              // Off the canvas when there is no room for it.
-              x: offset === null ? -1000 : width / 2 + offset * cell,
-              height: PLANT_HEIGHT * cell,
-            }
-          })
-        },
-        PLANTS
-      )
-      setReady(true)
-    })
-
-    return () => {
-      cancel()
-      scene?.destroy()
-    }
-  }, [])
-
   return (
     <div
+      data-slot="plants"
       className={cn(
-        "pointer-events-none absolute inset-x-0 -bottom-12 h-[calc(var(--cell)*3+6rem)]",
+        "pointer-events-none absolute inset-x-0 -bottom-12 -z-5 h-[calc(var(--cell)*5+6rem)] xl:h-[calc(var(--cell)*12+6rem)]",
         className
       )}
       aria-hidden
     >
-      <div ref={cellRef} className="absolute w-(--cell)" />
-      <canvas
-        ref={canvasRef}
-        className={cn(
-          "absolute inset-0 size-full transition-opacity duration-700 ease-out-strong",
-          !ready && "opacity-0"
-        )}
-      />
+      <Scene name="plants" garden={garden} className="absolute inset-0" />
     </div>
   )
 }
