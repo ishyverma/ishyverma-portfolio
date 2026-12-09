@@ -1,5 +1,9 @@
+import { addQueryParams } from "@/utils/url"
 import { MapPinIcon } from "lucide-react"
 
+import { UTM_PARAMS } from "@/config/site"
+import { SOCIAL_ICONS } from "@/features/portfolio/components/social-link-icons"
+import { SOCIAL_LINKS } from "@/features/portfolio/data/social-links"
 import { USER } from "@/features/portfolio/data/user"
 
 import { Panel, PanelContent } from "../panel"
@@ -13,23 +17,22 @@ import {
 } from "./intro-item"
 import { JobItem } from "./job-item"
 
+/** Two columns from md: the second starts where the blog's and footer's do. */
 export function Overview() {
   return (
     <Panel>
       <h2 className="sr-only">Overview</h2>
 
-      <PanelContent className="grid gap-y-2.5">
-        {USER.jobs.map((job, index) => {
-          return (
-            <JobItem
-              key={index}
-              title={job.title}
-              company={job.company}
-              website={job.website}
-              experienceId={job.experienceId}
-            />
-          )
-        })}
+      <PanelContent className="grid gap-y-(--u) md:grid-flow-col md:grid-cols-[calc(var(--cell)*8)_1fr] md:grid-rows-3">
+        {USER.jobs.map((job, index) => (
+          <JobItem
+            key={index}
+            title={job.title}
+            company={job.company}
+            website={job.website}
+            experienceId={job.experienceId}
+          />
+        ))}
 
         <IntroItem>
           <IntroItemIcon>
@@ -51,38 +54,17 @@ export function Overview() {
 
         <EmailItem emailB64={USER.emailB64} />
 
-        {/* <IntroItem>
-          <IntroItemIcon>
-            <LinkIcon />
-          </IntroItemIcon>
-          <IntroItemContent>
-            <IntroItemLink
-              href={USER.website}
-              aria-label={`Personal website: ${urlToName(USER.website)}`}
-            >
-              {urlToName(USER.website)}
-            </IntroItemLink>
-          </IntroItemContent>
-        </IntroItem> */}
-
-        {/* <IntroItem>
-          <IntroItemIcon>{getGenderIcon(USER.gender)}</IntroItemIcon>
-          <IntroItemContent aria-label={`Pronouns: ${USER.pronouns}`}>
-            {USER.pronouns}
-          </IntroItemContent>
-        </IntroItem> */}
+        {SOCIAL_LINKS.map(({ name, title, href }) => (
+          <IntroItem key={name}>
+            <IntroItemIcon>{SOCIAL_ICONS[name]}</IntroItemIcon>
+            <IntroItemContent>
+              <IntroItemLink href={addQueryParams(href, UTM_PARAMS)}>
+                {title}
+              </IntroItemLink>
+            </IntroItemContent>
+          </IntroItem>
+        ))}
       </PanelContent>
     </Panel>
   )
 }
-
-// function getGenderIcon(gender: User["gender"]) {
-//   switch (gender) {
-//     case "male":
-//       return <MarsIcon />
-//     case "female":
-//       return <VenusIcon />
-//     case "non-binary":
-//       return <NonBinaryIcon />
-//   }
-// }

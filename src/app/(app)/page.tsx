@@ -14,13 +14,16 @@ import { Hero } from "@/features/portfolio/components/hero"
 import { OpenSource } from "@/features/portfolio/components/open-source"
 import { Overview } from "@/features/portfolio/components/overview"
 import { Projects } from "@/features/portfolio/components/projects"
-import { SocialLinks } from "@/features/portfolio/components/social-links"
 import { TechStack } from "@/features/portfolio/components/tech-stack"
 import { USER } from "@/features/portfolio/data/user"
 
 export const metadata: Metadata = {
   alternates: {
     canonical: "/",
+    types: {
+      "application/rss+xml": "/rss",
+      "text/plain": "/llms.txt",
+    },
   },
   openGraph: {
     ...SITE_OPEN_GRAPH,
@@ -38,7 +41,6 @@ export default function HomePage() {
           <Separator />
 
           <Overview />
-          <SocialLinks />
           <GitHubContributions />
           <Separator />
 
@@ -81,5 +83,5 @@ function getProfilePageJsonLd(): WithContext<ProfilePage> {
 }
 
 function Separator() {
-  return <div className="h-(--separator-height) border-x border-x-line" />
+  return <div className="h-(--separator-height)" />
 }

@@ -28,13 +28,13 @@ export function Blog() {
         </PanelTitle>
       </PanelHeader>
 
-      <div className="relative -mx-px py-4">
-        <div className="pointer-events-none absolute inset-0 -z-1 grid grid-cols-1 gap-4 max-sm:hidden sm:grid-cols-2">
+      <div className="relative">
+        <div className="pointer-events-none absolute inset-0 -z-1 grid grid-cols-1 max-sm:hidden sm:grid-cols-2">
           <div className="border-r border-line"></div>
           <div className="border-l border-line"></div>
         </div>
 
-        <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <ul className="grid grid-cols-1 sm:grid-cols-2">
           {allPosts.slice(0, 4).map((post) => (
             <li
               key={post.slug}
@@ -49,7 +49,7 @@ export function Blog() {
         </ul>
       </div>
 
-      <div className="screen-line-top flex justify-center py-4">
+      <div className="screen-line-top flex h-[calc(var(--u)*3)] items-center justify-center">
         <Button
           className="gap-2 pr-2.5 pl-3"
           variant="eink"

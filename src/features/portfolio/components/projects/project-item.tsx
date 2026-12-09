@@ -37,18 +37,18 @@ export function ProjectItem({
       {/* Only the title is the trigger (accordion pattern); its overlay keeps
           the whole row clickable, while the project link sits above it. */}
       <div className="relative flex items-center hover:bg-accent-muted">
-        <IconTile className="mx-4">{project.icon ?? <BoxIcon />}</IconTile>
+        <IconTile className="mx-(--u)">{project.icon ?? <BoxIcon />}</IconTile>
 
-        <div className="flex flex-1 items-center gap-2 border-l border-dashed border-line p-4">
+        <div className="flex flex-1 items-center gap-2 py-[calc(var(--u)/2)] pr-(--u)">
           <div className="flex-1">
-            <h3 className="mb-1 text-lg/snug font-semibold text-balance">
+            <h3 className="text-lg/(--u) font-semibold text-balance">
               <CollapsibleTrigger className="text-left">
                 <span className="absolute inset-0" aria-hidden />
                 {project.title}
               </CollapsibleTrigger>
             </h3>
 
-            <dl className="text-sm text-muted-foreground">
+            <dl className="text-sm/(--u) text-muted-foreground">
               <dt className="sr-only">Period</dt>
               <dd className="flex items-center gap-0.5">
                 <span>{start}</span>
@@ -93,7 +93,7 @@ export function ProjectItem({
       </div>
 
       <CollapsibleContent className="overflow-hidden">
-        <div className="space-y-4 border-t border-line p-4">
+        <div className="space-y-(--u) p-(--u) sm:pt-0 sm:pl-[calc(var(--u)*3)]">
           {project.description && (
             <div className="typeset typeset-description">
               <Markdown>{project.description}</Markdown>
@@ -101,9 +101,9 @@ export function ProjectItem({
           )}
 
           {project.skills.length > 0 && (
-            <ul className="flex flex-wrap gap-1.5">
+            <ul className="flex flex-wrap gap-x-1.5">
               {project.skills.map((skill, index) => (
-                <li key={index} className="flex">
+                <li key={index} className="flex h-(--u) items-center">
                   <Tag>{skill}</Tag>
                 </li>
               ))}

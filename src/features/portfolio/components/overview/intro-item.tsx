@@ -9,7 +9,10 @@ export function IntroItem({
 }: React.ComponentProps<"div">) {
   return (
     <div
-      className={cn("flex items-center gap-4 text-base", className)}
+      className={cn(
+        "flex items-center gap-(--u) text-base/(--u) md:h-(--u) md:text-sm/(--u)",
+        className
+      )}
       {...props}
     />
   )

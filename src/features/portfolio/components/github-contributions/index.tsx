@@ -42,10 +42,10 @@ export async function GitHubContributions() {
     <Panel>
       <h2 className="sr-only">GitHub contributions</h2>
 
-      <figure className="flex flex-col gap-4 py-4 text-sm">
+      <figure className="flex flex-col gap-(--u) py-(--u) text-sm/(--u)">
         {/* Scrolls where there is no room, from the most recent weeks. */}
-        <div className="no-scrollbar flex flex-row-reverse overflow-x-auto px-4">
-          <div className="relative w-full min-w-2xl">
+        <div className="no-scrollbar flex h-[calc(var(--u)*5)] flex-row-reverse overflow-x-auto overflow-y-hidden px-(--u)">
+          <div className="relative h-fit w-full min-w-2xl">
             <svg
               className="block w-full overflow-visible"
               viewBox={`0 0 ${width} ${height}`}
@@ -73,7 +73,7 @@ export async function GitHubContributions() {
           </div>
         </div>
 
-        <figcaption className="flex flex-wrap justify-between gap-x-4 gap-y-2 px-4">
+        <figcaption className="flex flex-wrap justify-between gap-x-4 px-(--u)">
           <span className="tabular-nums">
             {total} contributions, {range}.{" "}
             <a

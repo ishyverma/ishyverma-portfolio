@@ -32,17 +32,17 @@ export function EducationItem({ item }: { item: Education }) {
         <CollapsibleTrigger
           className={cn(
             "group block w-full text-left",
-            "relative before:absolute before:-top-1 before:-right-1 before:-bottom-1.5 before:left-7 before:-z-1 before:transition-[background-color] before:ease-out hover:before:bg-accent-muted",
+            "relative before:absolute before:-top-1 before:-right-1 before:-bottom-1.5 before:left-9 before:-z-1 before:transition-[background-color] before:ease-out hover:before:bg-accent-muted",
             "outline-none focus-visible:before:inset-ring-2 focus-visible:before:inset-ring-ring/50",
             "data-disabled:before:content-none"
           )}
         >
-          <div className="relative z-1 mb-1 flex items-start gap-3 text-base">
+          <div className="relative z-1 flex items-start gap-(--u) text-base/(--u)">
             <IconTile>
               <GraduationCapIcon />
             </IconTile>
 
-            <h3 className="flex-1 text-lg font-semibold text-balance">
+            <h3 className="flex-1 text-lg/(--u) font-semibold text-balance">
               {item.school}
             </h3>
 
@@ -51,7 +51,7 @@ export function EducationItem({ item }: { item: Education }) {
             </div>
           </div>
 
-          <dl className="flex flex-wrap items-center gap-x-2 pl-9 text-sm text-muted-foreground">
+          <dl className="flex flex-wrap items-center gap-x-2 pl-[calc(var(--u)*2)] text-sm/(--u) text-muted-foreground">
             <div>
               <dt className="sr-only">Study period</dt>
               <dd className="flex items-center gap-0.5 tabular-nums">
@@ -103,16 +103,16 @@ export function EducationItem({ item }: { item: Education }) {
 
         <CollapsibleContent className="overflow-hidden">
           {item.description && (
-            <div className="typeset typeset-description pt-3 pb-1 pl-9">
+            <div className="typeset typeset-description pt-(--u) pl-[calc(var(--u)*2)]">
               <Markdown>{item.description}</Markdown>
             </div>
           )}
         </CollapsibleContent>
 
         {Array.isArray(item.skills) && item.skills.length > 0 && (
-          <ul className="flex flex-wrap gap-1.5 pt-3 pl-9">
+          <ul className="flex flex-wrap gap-x-1.5 pt-(--u) pl-[calc(var(--u)*2)]">
             {item.skills.map((skill, index) => (
-              <li key={index} className="flex">
+              <li key={index} className="flex h-(--u) items-center">
                 <Tag>{skill}</Tag>
               </li>
             ))}

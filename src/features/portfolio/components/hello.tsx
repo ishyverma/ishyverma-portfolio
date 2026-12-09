@@ -17,8 +17,8 @@ export function Hello() {
         <HelloTitle />
       </PanelHeader>
 
-      <PanelContent>
-        <div className="typeset typeset-description [&_li]:ps-0.5 [&_ul]:ps-3.5">
+      <PanelContent className="sm:pl-[calc(var(--u)*3)]">
+        <div className="typeset typeset-description">
           <Markdown>{USER.about}</Markdown>
         </div>
       </PanelContent>

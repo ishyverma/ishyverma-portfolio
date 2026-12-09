@@ -10,9 +10,9 @@ export function ExperienceItem({ experience }: { experience: Experience }) {
   return (
     <div
       id={`experience-${experience.id}`}
-      className="group/experience screen-line-bottom scroll-mt-14 space-y-4 py-4"
+      className="group/experience screen-line-bottom scroll-mt-14 space-y-(--u) py-(--u)"
     >
-      <div className="flex items-start gap-3 sm:items-center">
+      <div className="flex items-start gap-(--u) sm:items-center">
         <div className="flex size-6 shrink-0 items-center justify-center select-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg]:text-muted-foreground [&_svg:not([class*='size-'])]:size-5">
           {experience.companyLogo ? (
             <Image
@@ -32,8 +32,8 @@ export function ExperienceItem({ experience }: { experience: Experience }) {
           )}
         </div>
 
-        <div className="flex min-w-0 flex-1 flex-col gap-x-3 gap-y-1 pr-1 sm:flex-row sm:items-baseline sm:justify-between">
-          <h3 className="text-xl/6 font-bold">
+        <div className="flex min-w-0 flex-1 flex-col gap-x-3 sm:h-(--u) sm:flex-row sm:items-baseline sm:justify-between">
+          <h3 className="text-xl/(--u) font-bold">
             {experience.companyWebsite ? (
               <a
                 className="link"
@@ -49,7 +49,7 @@ export function ExperienceItem({ experience }: { experience: Experience }) {
           </h3>
 
           {experience.location && experience.locationType && (
-            <dl className="flex min-w-0 items-center gap-1.5 text-sm whitespace-nowrap text-muted-foreground">
+            <dl className="flex min-w-0 items-center gap-1.5 text-sm/(--u) whitespace-nowrap text-muted-foreground">
               <dt className="sr-only">Location</dt>
               <dd className="truncate">{experience.location}</dd>
 
@@ -73,7 +73,7 @@ export function ExperienceItem({ experience }: { experience: Experience }) {
         </div>
       </div>
 
-      <div className="relative space-y-4 before:absolute before:left-3 before:h-full before:w-px before:bg-border">
+      <div className="relative space-y-(--u) before:absolute before:left-3 before:h-full before:w-px before:bg-border">
         {experience.positions.map((position) => (
           <ExperiencePositionItem key={position.id} position={position} />
         ))}

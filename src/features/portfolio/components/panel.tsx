@@ -7,7 +7,7 @@ function Panel({ className, ...props }: React.ComponentProps<"section">) {
     <section
       data-slot="panel"
       className={cn(
-        "screen-line-top screen-line-bottom relative border-x border-x-line",
+        "screen-line-top screen-line-bottom relative render-when-near",
         className
       )}
       {...props}
@@ -20,7 +20,7 @@ function PanelHeader({ className, ...props }: React.ComponentProps<"header">) {
     <header
       data-slot="panel-header"
       className={cn(
-        "screen-line-bottom px-4 has-data-[slot=panel-description]:*:data-[slot=panel-title]:screen-line-bottom",
+        "screen-line-bottom px-(--u) has-data-[slot=panel-description]:*:data-[slot=panel-title]:screen-line-bottom",
         className
       )}
       {...props}
@@ -37,7 +37,7 @@ function PanelTitle({
     <Comp
       data-slot="panel-title"
       className={cn(
-        "group/panel-title font-heading text-3xl leading-(--cell) font-bold tracking-tight text-balance",
+        "group/panel-title font-heading text-3xl leading-[calc(var(--u)*2)] font-bold tracking-tight text-balance",
         className
       )}
       {...props}
@@ -75,7 +75,11 @@ function PanelDescription({
 
 function PanelContent({ className, ...props }: React.ComponentProps<"div">) {
   return (
-    <div data-slot="panel-body" className={cn("p-4", className)} {...props} />
+    <div
+      data-slot="panel-body"
+      className={cn("p-(--u)", className)}
+      {...props}
+    />
   )
 }
 
