@@ -1,3 +1,7 @@
+import { createLoop } from "@/lib/scene/loop"
+import type { CreateScene, SceneState } from "@/lib/scene/types"
+import { linkProgram } from "@/lib/webgl"
+
 const VERTEX = `
 attribute vec2 position;
 void main() { gl_Position = vec4(position, 0.0, 1.0); }
@@ -102,33 +106,17 @@ const DUSK_MS = 1200
 /** Higher catches up with the cursor faster. */
 const FOLLOW_SPEED = 7
 
-function createProgram(gl: WebGLRenderingContext) {
-  const program = gl.createProgram()
-  for (const [type, source] of [
-    [gl.VERTEX_SHADER, VERTEX],
-    [gl.FRAGMENT_SHADER, FRAGMENT],
-  ] as const) {
-    const shader = gl.createShader(type)
-    if (!shader) return null
-    gl.shaderSource(shader, source)
-    gl.compileShader(shader)
-    gl.attachShader(program, shader)
-  }
-  gl.linkProgram(program)
-  return gl.getProgramParameter(program, gl.LINK_STATUS) ? program : null
-}
-
-/** Returns a function that stops it. */
-export function startSiteLight(canvas: HTMLCanvasElement) {
+/** Sun or moonlight falling through leaves, following the cursor. */
+export const createSiteLight: CreateScene = async (canvas) => {
   const gl = canvas.getContext("webgl", {
     antialias: false,
     depth: false,
     powerPreference: "low-power",
-  })
-  if (!gl) return
+  }) as WebGLRenderingContext | null
+  if (!gl) return null
 
-  const program = createProgram(gl)
-  if (!program) return
+  const program = await linkProgram(gl, VERTEX, FRAGMENT, "Site light:")
+  if (!program) return null
 
   // One triangle that covers the viewport.
   const buffer = gl.createBuffer()
@@ -150,18 +138,13 @@ export function startSiteLight(canvas: HTMLCanvasElement) {
   const uFollow = gl.getUniformLocation(program, "uFollow")
   gl.uniform1f(gl.getUniformLocation(program, "uScale"), RENDER_SCALE)
 
-  const root = document.documentElement
-  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)")
-  const isNight = () => (root.classList.contains("dark") ? 1 : 0)
-
-  let night: number = isNight()
+  let state: SceneState | undefined
+  let night = 0
   let time = 20
-  let last = 0
+  let moved = 0
+  // Unless there is a cursor, it comes in from the right.
   const pointer = { x: 1, y: 0.9, follow: 0 }
   const target = { x: 1, y: 0.9, follow: 0 }
-  let frame = 0
-  let moved = 0
-  let visible = true
 
   const draw = () => {
     gl.uniform2f(uResolution, canvas.width, canvas.height)
@@ -172,84 +155,51 @@ export function startSiteLight(canvas: HTMLCanvasElement) {
     gl.drawArrays(gl.TRIANGLES, 0, 3)
   }
 
-  const tick = (now: number) => {
-    frame = requestAnimationFrame(tick)
-    const delta = now - last
-    if (delta < (now - moved < 2000 ? FRAME_MS : IDLE_FRAME_MS)) return
-    last = now
+  const loop = createLoop(
+    (elapsed) => {
+      if (!state) return
+      time += elapsed / 1000
+      const step = elapsed / DUSK_MS
+      night += Math.max(-step, Math.min(step, state.night - night))
 
-    // Capped, so returning to the tab doesn't jump.
-    const elapsed = Math.min(delta, 100)
-    time += elapsed / 1000
-    const step = elapsed / DUSK_MS
-    night += Math.max(-step, Math.min(step, isNight() - night))
-
-    const ease = 1 - Math.exp((-FOLLOW_SPEED * elapsed) / 1000)
-    pointer.x += (target.x - pointer.x) * ease
-    pointer.y += (target.y - pointer.y) * ease
-    pointer.follow += (target.follow - pointer.follow) * ease
-    draw()
-  }
-
-  const onPointerMove = (event: PointerEvent) => {
-    // The canvas covers the screen.
-    target.x = event.clientX / canvas.clientWidth
-    target.y = 1 - event.clientY / canvas.clientHeight
-    moved = performance.now()
-    target.follow = 1
-  }
-
-  // Back to coming in from the right.
-  const onPointerLeave = () => {
-    target.x = 1
-    target.y = 0.9
-    target.follow = 0
-  }
-
-  const update = () => {
-    cancelAnimationFrame(frame)
-    if (!visible) return
-    if (reducedMotion.matches) {
-      night = isNight()
+      const ease = 1 - Math.exp((-FOLLOW_SPEED * elapsed) / 1000)
+      pointer.x += (target.x - pointer.x) * ease
+      pointer.y += (target.y - pointer.y) * ease
+      pointer.follow += (target.follow - pointer.follow) * ease
       draw()
-    } else {
-      frame = requestAnimationFrame(tick)
-    }
-  }
+    },
+    (now) => (now - moved < 2000 ? FRAME_MS : IDLE_FRAME_MS)
+  )
 
-  const resize = new ResizeObserver(() => {
-    canvas.width = Math.max(1, Math.round(canvas.clientWidth * RENDER_SCALE))
-    canvas.height = Math.max(1, Math.round(canvas.clientHeight * RENDER_SCALE))
-    gl.viewport(0, 0, canvas.width, canvas.height)
-    draw()
-  })
-  resize.observe(canvas)
+  return {
+    update(next) {
+      const first = !state
+      state = next
+      loop.stop()
+      if (!next.visible) return
 
-  const intersection = new IntersectionObserver(([entry]) => {
-    visible = entry.isIntersecting
-    update()
-  })
-  intersection.observe(canvas)
-
-  // The loop picks up mode changes itself; this covers reduced motion.
-  const mode = new MutationObserver(() => {
-    if (reducedMotion.matches) update()
-  })
-  mode.observe(root, { attributeFilter: ["class"] })
-  // On window: the canvas sits under the page.
-  window.addEventListener("pointermove", onPointerMove, { passive: true })
-  root.addEventListener("pointerleave", onPointerLeave)
-  reducedMotion.addEventListener("change", update)
-
-  return () => {
-    cancelAnimationFrame(frame)
-    resize.disconnect()
-    intersection.disconnect()
-    mode.disconnect()
-    window.removeEventListener("pointermove", onPointerMove)
-    root.removeEventListener("pointerleave", onPointerLeave)
-    reducedMotion.removeEventListener("change", update)
-    gl.deleteBuffer(buffer)
-    gl.deleteProgram(program)
+      const width = Math.max(1, Math.round(next.width * RENDER_SCALE))
+      const height = Math.max(1, Math.round(next.height * RENDER_SCALE))
+      if (canvas.width !== width || canvas.height !== height) {
+        canvas.width = width
+        canvas.height = height
+        gl.viewport(0, 0, width, height)
+      }
+      if (first || next.still) night = next.night
+      draw()
+      if (!next.still) loop.start()
+    },
+    point({ x, y, follow }) {
+      if (!state) return
+      target.x = follow ? x / Math.max(1, state.width) : 1
+      target.y = follow ? y / Math.max(1, state.height) : 0.9
+      target.follow = follow
+      if (follow) moved = performance.now()
+    },
+    destroy() {
+      loop.stop()
+      gl.deleteBuffer(buffer)
+      gl.deleteProgram(program)
+    },
   }
 }
