@@ -9,7 +9,12 @@
 @import "./marquee.css";
 @import "./graph-paper.css";
 @import "./enter.css";
+@import "../components/glass/glass.css";
 @import "./liquid-glass.css";
+@import "./appearance.css";
+
+/* Agent skills, which are full of class names that no page uses. */
+@source not "../../.claude";
 
 @plugin "@tailwindcss/typography";
 
@@ -141,6 +146,17 @@
 
 @utility link-underline {
   @apply underline decoration-current/60 decoration-1 underline-offset-3 transition-colors hover:decoration-current;
+}
+
+/*
+ * Off-screen sections skip style, layout and paint until scrolled near, so a
+ * theme change only restyles what is on screen. The clip margin keeps the
+ * full-width screen lines drawn past the section's edges.
+ */
+@utility render-when-near {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 600px;
+  overflow-clip-margin: 100vw;
 }
 
 @utility screen-line-top {
@@ -293,7 +309,7 @@
 
   --border: oklch(0.17 0.065 264 / 0.35);
 
-  /* The graph paper is the only grid: the layout's own rules are hidden. */
+  /* The layout's own rules are hidden. */
   --line: transparent;
 
   --input: oklch(0.17 0.065 264 / 0.4);
@@ -400,15 +416,8 @@
   --contribution-3: oklch(0.45 0.2 262);
   --contribution-4: oklch(0.31 0.15 264);
 
-  --mat-line: oklch(1 0 0 / 0.16);
-  --mat-line-minor: oklch(1 0 0 / 0.08);
-
-  --grid-major: var(--mat-line);
-  --grid-minor: var(--mat-line-minor);
-
   /* Layout */
   --header-height: --spacing(15);
-  --fade-bottom-height: --spacing(24);
 }
 
 .dark {
@@ -420,9 +429,6 @@
   --contribution-2: oklch(0.54 0.17 258);
   --contribution-3: oklch(0.7 0.145 254);
   --contribution-4: oklch(0.89 0.065 248);
-
-  --mat-line: oklch(1 0 0 / 0.07);
-  --mat-line-minor: oklch(1 0 0 / 0.035);
 
   --background: var(--mat);
 
@@ -593,6 +599,11 @@
     @apply text-(--shiki-light) dark:text-(--shiki-dark);
   }
 
+  /* Comments: the highlighter's grey is too faint on this blue. */
+  [data-line] span[style*="#6E7781" i] {
+    @apply text-muted-foreground;
+  }
+
   [data-rehype-pretty-code-title] {
     @apply flex items-center gap-3 py-2.5 pr-8.5 pl-3 font-mono text-sm text-muted-foreground [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground;
   }
@@ -662,10 +673,22 @@
 
 .typeset-description {
   --typeset-size: 1rem;
-  --typeset-leading: 1.65;
-  --typeset-flow: 1em;
+  --typeset-leading: var(--u);
+  --typeset-flow: var(--u);
 
   font-size: var(--typeset-size);
+
+  :is(ul, ol) {
+    padding-inline-start: 0;
+  }
+
+  li {
+    padding-inline-start: 0;
+  }
+
+  li + li {
+    margin-block-start: calc(var(--u) / 2);
+  }
 }
 
 .typeset-timescale {

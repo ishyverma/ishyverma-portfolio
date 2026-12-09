@@ -16,34 +16,16 @@
 }
 
 /*
- * Lines on every cell, stronger on every second one. Columns are laid out from
- * the center, so they meet the edges of the page column; rows start at
- * `--grid-top`.
+ * Half a cell: the step that insets, lines of text and section heights are all
+ * made of, so that everything lines up.
  */
-@utility graph-paper {
-  --grid-double: calc(var(--cell) * 2);
-
-  background-image:
-    linear-gradient(to right, var(--grid-major) 1px, transparent 1px),
-    linear-gradient(to bottom, var(--grid-major) 1px, transparent 1px),
-    linear-gradient(to right, var(--grid-minor) 1px, transparent 1px),
-    linear-gradient(to bottom, var(--grid-minor) 1px, transparent 1px);
-  background-size:
-    var(--grid-double) var(--grid-double),
-    var(--grid-double) var(--grid-double),
-    var(--cell) var(--cell),
-    var(--cell) var(--cell);
-  background-position:
-    calc(50% + var(--cell)) var(--grid-top, 0),
-    calc(50% + var(--cell)) var(--grid-top, 0),
-    calc(50% + var(--cell) / 2) var(--grid-top, 0),
-    calc(50% + var(--cell) / 2) var(--grid-top, 0);
+:root {
+  --u: max(calc(var(--cell) / 2), 1.375rem);
 }
 
 /*
  * Quiets the moving light behind text, in the page's own blue. It fades out past
- * the column, so it reads as calmer light rather than as a box. It sits under
- * the grid.
+ * the column, so it reads as calmer light rather than as a box.
  */
 @utility quiet {
   position: relative;
