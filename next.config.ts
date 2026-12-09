@@ -54,11 +54,6 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       {
-        source: "/llms-full.txt",
-        destination: "/llms.txt",
-        permanent: true,
-      },
-      {
         source: "/blog/:slug.mdx",
         destination: "/blog/:slug.md",
         permanent: true,

@@ -36,7 +36,6 @@
     "@rexa-developer/tiks": "^0.1.9",
     "@tabler/icons-react": "^3.42.0",
     "class-variance-authority": "^0.7.1",
-    "cmdk": "^1.1.1",
     "cn": "^0.5.2",
     "date-fns": "^4.1.0",
     "fumadocs-core": "^16.10.5",
