@@ -6,7 +6,7 @@ export default function PagesLayout({
   children: React.ReactNode
 }) {
   return (
-    <div className="quiet mx-auto enter border-x border-x-line pt-12 md:max-w-3xl">
+    <div className="quiet mx-auto enter pt-12 md:max-w-3xl">
       <NuqsAdapter>{children}</NuqsAdapter>
     </div>
   )

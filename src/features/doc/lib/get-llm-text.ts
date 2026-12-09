@@ -13,11 +13,18 @@ export async function getLLMText(doc: Doc) {
     value: doc.content,
   })
 
+  const summary = doc.metadata.summary
+    ? `\n## In short\n\n${doc.metadata.summary.map((point) => `- ${point}`).join("\n")}\n`
+    : ""
+  const faq = doc.metadata.faq
+    ? `## Questions\n\n${doc.metadata.faq.map(({ question, answer }) => `### ${question}\n\n${answer}\n`).join("\n")}`
+    : ""
+
   return `# ${doc.metadata.title}
 
 ${doc.metadata.description}
-
+${summary}
 ${processed.value}
-
+${faq}
 Last updated on ${format(new Date(doc.metadata.updatedAt), "MMMM d, yyyy")}`
 }

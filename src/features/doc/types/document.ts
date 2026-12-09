@@ -33,6 +33,11 @@ export type DocMetadata = {
    * Last updated date as an ISO date string (e.g. YYYY-MM-DD).
    */
   updatedAt: string
+  /** The answer, for readers (and answer engines) in a hurry. */
+  summary?: string[]
+  /** Shown after the post, and as FAQ structured data. */
+  faq?: { question: string; answer: string }[]
+  keywords?: string[]
 }
 
 export type Doc = {
@@ -42,14 +47,4 @@ export type Doc = {
   slug: string
   /** MDX content body without frontmatter. */
   content: string
-}
-
-/**
- * Minimal doc data for client components that don't need the full content.
- * Reduces serialization overhead and bundle size.
- */
-export type DocPreview = {
-  slug: string
-  title: string
-  category?: string
 }

@@ -1,12 +1,17 @@
 import type { Metadata, Route } from "next"
 import Link from "next/link"
 import { notFound } from "next/navigation"
+import { format } from "date-fns"
 import { getTableOfContents } from "fumadocs-core/content/toc"
 import { ArrowLeftIcon, ArrowRightIcon } from "lucide-react"
-import type { BlogPosting as PageSchema, WithContext } from "schema-dts"
+import type {
+  FAQPage,
+  BlogPosting as PageSchema,
+  WithContext,
+} from "schema-dts"
 
 import { JSON_LD_ID } from "@/config/json-ld"
-import { X_HANDLE } from "@/config/site"
+import { SITE_OPEN_GRAPH, X_HANDLE } from "@/config/site"
 import { jsonLdBreadcrumbList, JsonLdScript } from "@/lib/json-ld"
 import { absoluteUrl } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
@@ -37,6 +42,7 @@ import {
   getDocBySlug,
 } from "@/features/doc/data/documents"
 import type { Doc } from "@/features/doc/types/document"
+import { USER } from "@/features/portfolio/data/user"
 
 export const revalidate = false
 export const dynamic = "force-static"
@@ -67,10 +73,17 @@ export async function generateMetadata({
   return {
     title,
     description,
+    keywords: doc.metadata.keywords,
     alternates: {
       canonical: postUrl,
+      types: { "text/markdown": `${postUrl}.md` },
     },
     openGraph: {
+      siteName: SITE_OPEN_GRAPH.siteName,
+      locale: SITE_OPEN_GRAPH.locale,
+      authors: [USER.displayName],
+      title,
+      description,
       url: postUrl,
       type: "article",
       publishedTime: new Date(createdAt).toISOString(),
@@ -84,6 +97,8 @@ export async function generateMetadata({
     },
     twitter: {
       card: "summary_large_image",
+      title,
+      description,
       site: X_HANDLE,
       creator: X_HANDLE,
       images: [ogImage],
@@ -108,7 +123,19 @@ function getPageJsonLd(doc: Doc): WithContext<PageSchema> {
     url: absoluteUrl(postUrl),
     datePublished: new Date(doc.metadata.createdAt).toISOString(),
     dateModified: new Date(doc.metadata.updatedAt).toISOString(),
-    author: { "@id": JSON_LD_ID.person },
+    author: {
+      "@type": "Person",
+      "@id": JSON_LD_ID.person,
+      name: USER.displayName,
+      url: absoluteUrl("/"),
+    },
+    publisher: { "@id": JSON_LD_ID.person },
+    inLanguage: "en",
+    keywords: doc.metadata.keywords,
+    wordCount: doc.content.split(/\s+/).length,
+    ...(doc.metadata.summary && {
+      abstract: doc.metadata.summary.join(" "),
+    }),
     mainEntityOfPage: absoluteUrl(postUrl),
     isPartOf: {
       "@type": "Blog",
@@ -116,6 +143,20 @@ function getPageJsonLd(doc: Doc): WithContext<PageSchema> {
       name: "Blog",
       url: absoluteUrl("/blog"),
     },
+  }
+}
+
+function getFaqJsonLd(
+  faq: NonNullable<Doc["metadata"]["faq"]>
+): WithContext<FAQPage> {
+  return {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: faq.map(({ question, answer }) => ({
+      "@type": "Question",
+      name: question,
+      acceptedAnswer: { "@type": "Answer", text: answer },
+    })),
   }
 }
 
@@ -135,6 +176,9 @@ export default async function Page({ params }: PageProps<"/blog/[slug]">) {
   return (
     <>
       <JsonLdScript data={getPageJsonLd(doc)} />
+      {doc.metadata.faq && (
+        <JsonLdScript data={getFaqJsonLd(doc.metadata.faq)} />
+      )}
 
       <JsonLdScript
         data={jsonLdBreadcrumbList([
@@ -162,7 +206,7 @@ export default async function Page({ params }: PageProps<"/blog/[slug]">) {
         <DocContainer>
           <div className="screen-line-bottom h-px" />
 
-          <div className="flex items-center justify-between p-2 pl-4">
+          <div className="flex items-center justify-between px-(--u) py-2">
             <Button
               className="h-7 gap-2 border-none px-0 tracking-wider text-muted-foreground hover:text-foreground hover:no-underline"
               variant="link"
@@ -256,7 +300,7 @@ export default async function Page({ params }: PageProps<"/blog/[slug]">) {
 
           <h1
             data-slot="doc-title"
-            className="screen-line-bottom px-4 text-4xl font-medium tracking-tight text-balance"
+            className="screen-line-bottom px-(--u) text-4xl font-medium tracking-tight text-balance"
           >
             {doc.metadata.title}
           </h1>
@@ -266,16 +310,48 @@ export default async function Page({ params }: PageProps<"/blog/[slug]">) {
           <DocLeftCol />
 
           <DocContentCol>
-            <Prose className="px-(--page-padding) pt-8 [--page-padding:--spacing(4)]">
+            <Prose className="px-(--page-padding) pt-8 [--page-padding:var(--u)]">
               <p className="text-muted-foreground">
                 {doc.metadata.description}
               </p>
+
+              {doc.metadata.summary && (
+                <section aria-labelledby="in-short">
+                  <h2 id="in-short">In short</h2>
+                  <ul>
+                    {doc.metadata.summary.map((point) => (
+                      <li key={point}>{point}</li>
+                    ))}
+                  </ul>
+                </section>
+              )}
 
               <TOCInline className="lg:hidden" items={toc} />
 
               <div>
                 <MDX code={doc.content} />
               </div>
+
+              {doc.metadata.faq && (
+                <section aria-labelledby="questions">
+                  <h2 id="questions">Questions</h2>
+                  {doc.metadata.faq.map(({ question, answer }) => (
+                    <div key={question}>
+                      <h3>{question}</h3>
+                      <p>{answer}</p>
+                    </div>
+                  ))}
+                </section>
+              )}
+
+              <p className="text-sm text-muted-foreground">
+                By <Link href="/">{USER.displayName}</Link>, backend and AI
+                engineer. Published{" "}
+                <time dateTime={new Date(doc.metadata.createdAt).toISOString()}>
+                  {format(new Date(doc.metadata.createdAt), "d MMMM yyyy")}
+                </time>
+                .
+              </p>
             </Prose>
 
             <div className="screen-line-top h-4" />

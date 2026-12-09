@@ -19,7 +19,7 @@ export function PostItem({
   const Heading = headingAs ?? "h2"
 
   return (
-    <div className="group/post relative flex h-full flex-col gap-2 p-2 transition-[background-color] ease-out hover:bg-accent-muted">
+    <div className="group/post relative flex h-full flex-col gap-(--u) p-(--u) transition-[background-color] ease-out hover:bg-accent-muted">
       {post.metadata.image && (
         <div className="relative select-none [--image-radius:0]">
           <Image
@@ -36,8 +36,8 @@ export function PostItem({
         </div>
       )}
 
-      <div className="flex flex-col gap-1 p-2">
-        <Heading className="text-lg/snug font-medium text-balance">
+      <div className="flex flex-col">
+        <Heading className="text-lg/(--u) font-medium text-balance">
           <Link href={`/blog/${post.slug}`}>
             <span className="absolute inset-0" aria-hidden />
             {post.metadata.title}
@@ -54,7 +54,7 @@ export function PostItem({
 
         <dl>
           <dt className="sr-only">Published on</dt>
-          <dd className="text-sm text-muted-foreground">
+          <dd className="text-sm/(--u) text-muted-foreground">
             <time dateTime={new Date(post.metadata.createdAt).toISOString()}>
               {format(new Date(post.metadata.createdAt), "d MMM yyyy")}
             </time>

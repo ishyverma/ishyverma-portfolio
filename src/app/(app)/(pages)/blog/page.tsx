@@ -17,7 +17,8 @@ import { PostSearchInput } from "@/features/blog/components/post-search-input"
 import { getBlogPosts } from "@/features/doc/data/documents"
 
 const title = "Blog"
-const description = "Stories, milestones, and things I learn along the way."
+const description =
+  "Essays on AI systems, AI infrastructure and system design, and on the systems I build: Spool and Recall."
 
 const ogImage = `/og/simple?title=${encodeURIComponent(title)}&description=${encodeURIComponent(description)}`
 
@@ -26,6 +27,7 @@ export const metadata: Metadata = {
   description,
   alternates: {
     canonical: "/blog",
+    types: { "application/rss+xml": "/rss" },
   },
   openGraph: {
     url: "/blog",
@@ -90,13 +92,13 @@ export default function Page() {
         <PageHeading>
           <PageHeadingTagline>Blog</PageHeadingTagline>
           <PageHeadingTitle>
-            Stories, milestones, and things I learn along the way.
+            AI systems, infrastructure and system design.
           </PageHeadingTitle>
         </PageHeading>
 
         <div className="h-4" />
 
-        <div className="screen-line-top screen-line-bottom -mx-px p-2">
+        <div className="screen-line-top screen-line-bottom px-(--u) py-2">
           <Suspense
             fallback={
               <div className="flex h-9 w-full rounded-lg border border-input dark:bg-input/30" />
