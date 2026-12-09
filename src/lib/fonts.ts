@@ -18,13 +18,16 @@ const fontDisplay = Bricolage_Grotesque({
 
 const fontHandwritten = localFont({
   src: "../assets/fonts/Caveat-Regular.woff2",
+  // Small print: not worth competing with the headline.
+  preload: false,
   weight: "400",
   display: "swap",
   variable: "--font-handwritten",
 })
 
 const fontMono = localFont({
-  src: "../assets/fonts/PaperMono[wght].woff2",
+  src: "../assets/fonts/PaperMono.woff2",
+  preload: false,
   display: "swap",
   variable: "--font-mono",
 })

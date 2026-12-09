@@ -1,5 +1,6 @@
 /*
- * The page's one entrance: things rise into place, top to bottom. CSS, so it
+ * The page's one entrance: things rise into place, top to bottom. Never from
+ * fully invisible, which browsers don't count as painted. CSS, so it
  * runs on the compositor and is already playing before hydration. Filled
  * backwards only, so nothing is left transformed afterwards.
  */
@@ -24,15 +25,14 @@
 
 @keyframes page-enter {
   from {
-    opacity: 0;
+    opacity: 0.4;
     transform: translateY(14px);
-    filter: blur(4px);
   }
 }
 
 @keyframes page-enter-fade {
   from {
-    opacity: 0;
+    opacity: 0.4;
   }
 }
 
@@ -48,7 +48,7 @@
 @media (prefers-reduced-motion: reduce) {
   @keyframes page-enter {
     from {
-      opacity: 0;
+      opacity: 0.4;
     }
   }
 

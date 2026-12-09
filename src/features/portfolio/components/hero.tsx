@@ -14,7 +14,7 @@ const LETTER_DELAYS = [0, 35, 65, 90, 110]
  */
 export function Hero() {
   return (
-    <section className="relative -mx-2 -mt-(--header-height) pt-[calc(var(--header-height)+var(--cell))] pb-(--cell)">
+    <section className="relative -mx-2 -mt-(--header-height) flex min-h-svh flex-col justify-center pt-[calc(var(--header-height)+var(--cell))] pb-(--cell)">
       <div className="relative mx-auto w-[calc(var(--cell)*8)] sm:w-[calc(var(--cell)*16)]">
         <div className="relative grid auto-rows-(--cell) grid-cols-[repeat(8,var(--cell))] items-center justify-items-center text-center sm:grid-cols-[repeat(16,var(--cell))]">
           <p className="col-span-4 col-start-3 row-start-1 enter font-handwritten text-[calc(var(--cell)*0.55)]/none sm:col-start-7 sm:row-start-1">
