@@ -138,7 +138,7 @@ export function VisitorCount({ className }: { className?: string }) {
           </span>
           <p>
 {format(shown.here)} here<span className="max-sm:hidden"> now</span>
-<span>{" "}· {format(shown.total)}<span>{shown.total === 1 ? " visitor" : " visitors"}</span></span>
+<span>{" "}· {format(shown.total)}<span className="max-[374px]:hidden">{shown.total === 1 ? " visitor" : " visitors"}</span></span>
 </p>
         </div>
       </div>
