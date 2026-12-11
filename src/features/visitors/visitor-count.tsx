@@ -108,7 +108,7 @@ export function VisitorCount({ className }: { className?: string }) {
     <Glass
       aria-busy={!ready}
       className={cn(
-        "flex h-9 w-fit items-center rounded-full px-3 text-[13px] text-(--glass-ink) tabular-nums",
+        "flex h-9 w-fit items-center rounded-full px-3 text-[13px] whitespace-nowrap text-(--glass-ink) tabular-nums",
         className
       )}
     >
