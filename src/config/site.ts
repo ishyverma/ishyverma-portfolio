@@ -60,7 +60,7 @@ export const MOBILE_NAV: NavItem<Route>[] = [
     href: "/blog",
   },
   {
-    title: "/design-system",
+    title: "/design",
     href: "/design-system",
   },
 ]
