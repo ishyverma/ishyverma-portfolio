@@ -59,7 +59,7 @@ export const MOBILE_NAV: NavItem<Route>[] = [
     title: "/blog",
     href: "/blog",
   },
-  // Shortened.
+  // Shortened, so the whole bar fits on a phone.
   {
     title: "/design",
     href: "/design-system",
