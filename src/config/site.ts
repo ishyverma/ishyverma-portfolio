@@ -55,7 +55,8 @@ export const MOBILE_NAV: NavItem<Route>[] = [
     title: "/",
     href: "/",
   },
-  ...MAIN_NAV,
+  ...MAIN_NAV.slice(0, 1),
+  ...MAIN_NAV.slice(1),
 ]
 
 export const X_HANDLE: string | undefined = undefined
