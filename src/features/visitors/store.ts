@@ -44,6 +44,22 @@ export async function recordVisit(id: string): Promise<Visitors | null> {
   return { here: Number(results[2]?.result), total: Number(results[4]?.result) }
 }
 
+/** How many people have ever been, without counting anyone. */
+export async function readTotal(): Promise<number> {
+  if (!url || !token) return 0
+  const response = await fetch(`${url}/pipeline`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}` },
+    body: JSON.stringify([["PFCOUNT", ALL_KEY]]),
+    cache: "no-store",
+    signal: AbortSignal.timeout(3000),
+  })
+  if (!response.ok) throw new Error(`Visitors: ${response.status}`)
+  return z
+    .number()
+    .parse(pipelineSchema.parse(await response.json())[0]?.result)
+}
+
 /** Stands in for the database while developing. Forgets on restart. */
 const memory = new Map<string, number>()
 

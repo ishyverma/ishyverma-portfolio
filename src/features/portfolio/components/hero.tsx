@@ -1,6 +1,7 @@
 import { cn } from "@/lib/utils"
 import { Plants } from "@/features/plants/plants"
 import { USER } from "@/features/portfolio/data/user"
+import { VisitorMilestone } from "@/features/visitors/visitor-milestone"
 
 import { HeroContactButton } from "./hero-contact-button"
 
@@ -85,6 +86,10 @@ export function Hero() {
 
           <div className="col-span-full row-start-10 enter enter-delay-270">
             <HeroContactButton emailB64={USER.emailB64} />
+          </div>
+
+          <div className="col-span-full row-start-11 enter enter-delay-310">
+            <VisitorMilestone />
           </div>
 
           {/* Room for the plants, which fill the margins on wide screens. */}
