@@ -1,21 +1,24 @@
 import { markdownResponse } from "@/lib/markdown-response"
-import { EXPERIENCES } from "@/features/portfolio/data/experiences"
+import { getExperiences } from "@/features/portfolio/data/content"
 
-const content = `# Experience
-
-${EXPERIENCES.map((item) =>
-  item.positions
-    .map((position) => {
-      const skills = position.skills?.map((skill) => skill).join(", ") || "N/A"
-      return `## ${position.title} | ${item.companyName}\n\nDuration: ${position.employmentPeriod.start} - ${position.employmentPeriod.end || "Present"}\n\nSkills: ${skills}\n\n${position.description?.trim()}`
-    })
-    .join("\n\n")
-).join("\n\n")}
-`
-
-export const revalidate = false
+export const revalidate = 300
 export const dynamic = "force-static"
 
 export async function GET() {
-  return markdownResponse(content)
+  const items = await getExperiences()
+
+  return markdownResponse(`# Experience
+
+${items
+  .map((item) =>
+    item.positions
+      .map((position) => {
+        const skills =
+          position.skills?.map((skill) => skill).join(", ") || "N/A"
+        return `## ${position.title} | ${item.companyName}\n\nDuration: ${position.employmentPeriod.start} - ${position.employmentPeriod.end || "Present"}\n\nSkills: ${skills}\n\n${position.description?.trim()}`
+      })
+      .join("\n\n")
+  )
+  .join("\n\n")}
+`)
 }

@@ -1,18 +1,20 @@
 import { markdownResponse } from "@/lib/markdown-response"
-import { PROJECTS } from "@/features/portfolio/data/projects"
+import { getProjects } from "@/features/portfolio/data/content"
 
-const content = `# Projects
-
-${PROJECTS.map((item) => {
-  const skills = `\n\nSkills: ${item.skills.join(", ")}`
-  const description = item.description ? `\n\n${item.description.trim()}` : ""
-  return `## ${item.title}\n\nProject URL: ${item.link}${skills}${description}`
-}).join("\n\n")}
-`
-
-export const revalidate = false
+export const revalidate = 300
 export const dynamic = "force-static"
 
 export async function GET() {
-  return markdownResponse(content)
+  const items = await getProjects()
+
+  return markdownResponse(`# Projects
+
+${items
+  .map((item) => {
+    const skills = `\n\nSkills: ${item.skills.join(", ")}`
+    const description = item.description ? `\n\n${item.description.trim()}` : ""
+    return `## ${item.title}\n\nProject URL: ${item.link}${skills}${description}`
+  })
+  .join("\n\n")}
+`)
 }

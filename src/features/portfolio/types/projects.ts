@@ -18,6 +18,8 @@ export type Project = {
   skills: string[]
   /** Optional rich description; Markdown and line breaks supported. */
   description?: string
+  /** An .mp4 that plays on hover: a URL, or a path under /public. */
+  video?: string
   /** Inline SVG icon, framed in a tile; defaults to a box icon. */
   icon?: React.ReactElement
   /** Whether the project card is expanded by default in the UI. */

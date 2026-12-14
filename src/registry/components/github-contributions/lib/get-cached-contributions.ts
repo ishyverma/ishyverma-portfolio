@@ -26,5 +26,5 @@ export const getCachedContributions = unstable_cache(
     }
   },
   ["github-contributions"],
-  { revalidate: 86400 } // Cache for 1 day (86400 seconds)
+  { revalidate: 3600 }
 )

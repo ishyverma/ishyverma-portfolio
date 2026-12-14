@@ -1,8 +1,31 @@
-import { BotIcon, DatabaseZapIcon, GitPullRequestIcon } from "lucide-react"
+import {
+  BirdIcon,
+  BotIcon,
+  DatabaseZapIcon,
+  GitPullRequestIcon,
+} from "lucide-react"
 
 import type { Project } from "../types/projects"
 
+/** For when Notion isn't connected; see content.ts. */
 export const PROJECTS: Project[] = [
+  {
+    id: "perch",
+    title: "Perch",
+    period: {
+      start: "2026",
+      end: "2026",
+    },
+    link: "https://perchnotch.vercel.app",
+    skills: ["Swift", "SwiftUI", "AppKit", "macOS"],
+    description: `Native Mac app that puts your running AI coding agents in the notch. Free and open source. / [Source on GitHub](https://github.com/ishyverma/perch)
+- Shows what Claude Code and Codex are doing, which one is waiting for you, and when each plan runs dry at your current pace.
+- Finds ten coding agents by itself, and warns you when two of them edit the same file.
+- Replays what every agent did while you were away.`,
+    video: "/videos/perch.mp4",
+    icon: <BirdIcon />,
+    isExpanded: true,
+  },
   {
     id: "spool",
     title: "Spool",

@@ -17,6 +17,9 @@ import { Projects } from "@/features/portfolio/components/projects"
 import { TechStack } from "@/features/portfolio/components/tech-stack"
 import { USER } from "@/features/portfolio/data/user"
 
+// How soon an edit in Notion can show up.
+export const revalidate = 300
+
 export const metadata: Metadata = {
   alternates: {
     canonical: "/",

@@ -17,6 +17,11 @@ pnpm dev                  # http://localhost:3000
 
 ## Where to edit things
 
+Projects, open source, experience and education come from the "Portfolio CMS"
+page in Notion when `NOTION_TOKEN` is set, and an edit shows up in about 5
+minutes. Their files below are only used without it. Open source counts and
+dates always come from GitHub, along with any repository not listed.
+
 | What                                      | File                                                                                          |
 | ----------------------------------------- | --------------------------------------------------------------------------------------------- |
 | Name, bio, taglines, about, email, avatar | `src/features/portfolio/data/user.ts`                                                         |
